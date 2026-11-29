@@ -1,0 +1,34 @@
+"""FastAPI application entry point."""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import settings
+from app.errors import register_error_handlers
+from app.middleware import RequestSizeLimitMiddleware
+from app.routers.auth import router as auth_router
+from app.routers.ai import router as ai_router
+from app.routers.tasks import router as tasks_router
+from app.routers.planning import router as planning_router
+
+app = FastAPI(title=settings.app_name)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
+)
+app.add_middleware(RequestSizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+register_error_handlers(app)
+app.include_router(auth_router)
+app.include_router(tasks_router)
+app.include_router(ai_router)
+app.include_router(planning_router)
+
+
+@app.get("/api/health", tags=["health"])
+def health_check() -> dict[str, str]:
+    """Return a small readiness response for local development."""
+
+    return {"status": "ok", "service": "focusflow-api"}

@@ -1,0 +1,10 @@
+alembic==1.20.1
+argon2-cffi==25.1.0
+email-validator==2.4.0
+fastapi==0.122.0
+httpx==0.28.1
+pydantic-settings==2.16.3
+pytest==9.0.1
+SQLAlchemy==2.1.9
+tzdata==2026.6
+uvicorn==0.38.0
