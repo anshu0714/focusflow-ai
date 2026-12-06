@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { Task, TimeEntry } from './api'
@@ -13,7 +13,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; listError?: boolean; aiError?: boolean; aiResponse?: Promise<Response>; planningError?: boolean; logoutError?: boolean } = {}) {
+function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; listError?: boolean; createError?: boolean; aiError?: boolean; aiResponse?: Promise<Response>; planningError?: boolean; logoutError?: boolean } = {}) {
   let authenticated = options.authenticated ?? false
   let tasks = [...(options.initialTasks ?? [])]
   let entries: TimeEntry[] = []
@@ -50,6 +50,7 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
       const inputBody = JSON.parse(String(init?.body))
       const created = { ...baseTask, ...inputBody, id: `task-${tasks.length + 1}` }
       tasks = [created, ...tasks]; return json(created, 201)
+      if (options.createError) return json({ error: { message: 'Could not create task.' } }, 500)
     }
     const taskId = url.pathname.split('/').at(-1)!
     const history = /^\/api\/tasks\/([^/]+)\/time-entries(?:\/([^/]+))?$/.exec(url.pathname)
@@ -101,20 +102,51 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
 beforeEach(() => { document.cookie = 'focusflow_csrf=test-csrf; path=/' })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-it('adds missed time and shows the original duration after correction', async () => {
-  mockApi({ authenticated: true, initialTasks: [baseTask] })
+it('keeps time history read-only and adds or corrects entries in a dialog', async () => {
+  const { calls } = mockApi({ authenticated: true, initialTasks: [baseTask] })
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Time history' }))
-  fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '120' } })
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Forgot the timer' } })
+  const history = screen.getByRole('region', { name: 'Time history for Write project report' })
+  expect(within(history).queryByRole('spinbutton')).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Add time' }))
   const editEntry = await screen.findByRole('button', { name: 'Edit entry' })
-  expect(screen.getByText('Forgot the timer', { selector: 'p' })).toBeVisible()
+  expect(screen.getByTitle('Forgot the timer')).toHaveTextContent('Note:Forgot the timer')
   fireEvent.click(editEntry)
-  fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '90' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save correction' }))
-  expect(await screen.findByText(/Corrected \(original 120 s\)/)).toBeVisible()
-  expect(screen.getByText('Tracked 00:01:30')).toBeVisible()
+  const editDialog = within(screen.getByRole('dialog', { name: 'Edit time entry' }))
+  expect(editDialog.getByLabelText('Minutes')).toHaveValue(2)
+  fireEvent.change(editDialog.getByLabelText('Minutes'), { target: { value: '1' } })
+  fireEvent.click(editDialog.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(calls.some((call) => call.method === 'PATCH')).toBe(false)
+  fireEvent.click(editEntry)
+  const addDialog = within(screen.getByRole('dialog', { name: 'Add missed time' }))
+  fireEvent.change(addDialog.getByLabelText('Minutes'), { target: { value: '2' } })
+  fireEvent.change(addDialog.getByLabelText('Note (optional)'), { target: { value: 'Forgot the timer' } })
+  fireEvent.click(addDialog.getByRole('button', { name: 'Save' }))
+  expect(editDialog.getByLabelText('Minutes')).toHaveValue(2)
+  fireEvent.change(editDialog.getByLabelText('Minutes'), { target: { value: '1' } })
+  fireEvent.change(editDialog.getByLabelText('Seconds'), { target: { value: '30' } })
+  fireEvent.click(editDialog.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/Corrected \(original 2m\)/)).toBeVisible()
+  expect(screen.getByText('Tracked 1m 30s')).toBeVisible()
+})
+
+it('filters and sorts tasks without modifying the underlying list', async () => {
+  const { calls } = mockApi({ authenticated: true, initialTasks: [
+    { ...baseTask, priority: 'MEDIUM' },
+    { ...baseTask, id: 'task-2', title: 'Submit lab', priority: 'HIGH', status: 'COMPLETED', tracked_seconds: 120 },
+  ] })
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Write project report' })
+  expect(screen.getByText('2m')).toBeVisible()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sort tasks' }), { target: { value: 'priority' } })
+  expect(within(screen.getAllByRole('article')[0]).getByRole('heading')).toHaveTextContent('Submit lab')
+  fireEvent.click(screen.getByRole('button', { name: 'Completed' }))
+  expect(screen.queryByRole('heading', { name: 'Write project report' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'All tasks' }))
+  expect(screen.getByRole('heading', { name: 'Write project report' })).toBeVisible()
+  expect(calls.some((call) => call.method === 'PATCH')).toBe(false)
 })
 
 it('opens on tasks and preserves unsaved notes when switching workspaces', async () => {
@@ -145,7 +177,7 @@ it('starts a task timer, restores it on remount, and stops the same entry', asyn
   first.unmount()
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Stop timer for Write project report' }))
-  expect(await screen.findByText('Tracked 00:01:30')).toBeInTheDocument()
+  expect(await screen.findByText('Tracked 1m 30s')).toBeInTheDocument()
   const start = calls.find(({ path }) => path.endsWith('/timer/start'))
   const stop = calls.find(({ path }) => path.endsWith('/timer/stop'))
   expect(start?.init?.body).toBeDefined()
@@ -211,6 +243,7 @@ describe('dashboard tasks', () => {
     expect(screen.getByLabelText('Task title')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Read research paper' } })
     fireEvent.change(screen.getByLabelText('Estimated minutes'), { target: { value: '45' } })
+    expect(screen.getByRole('dialog', { name: 'Create new task' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
     expect(await screen.findByRole('heading', { name: 'Read research paper' })).toBeInTheDocument()
 
@@ -218,6 +251,7 @@ describe('dashboard tasks', () => {
     fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Review research paper' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByRole('heading', { name: 'Review research paper' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Edit task' })).toBeVisible()
 
     fireEvent.change(screen.getByLabelText('Status for Review research paper'), { target: { value: 'COMPLETED' } })
     expect(await screen.findByText('Task status updated.')).toBeInTheDocument()
@@ -239,6 +273,23 @@ describe('dashboard tasks', () => {
 })
 
 describe('AI task extraction', () => {
+
+  it('keeps the draft on failure and restores focus when the dialog is cancelled', async () => {
+    mockApi({ authenticated: true, createError: true })
+    render(<App />)
+    const trigger = await screen.findByRole('button', { name: /new task/i })
+    fireEvent.click(trigger)
+    const dialog = within(screen.getByRole('dialog', { name: 'Create new task' }))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Task title' }), { target: { value: 'Draft task' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Create task' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Could not create task.')
+    expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('Draft task')
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    fireEvent.click(trigger)
+    expect(screen.getByRole('textbox', { name: 'Task title' })).toHaveValue('')
+  })
   it('submits a note, shows loading, and displays suggestions', async () => {
     let release!: (response: Response) => void
     const pending = new Promise<Response>((resolve) => { release = resolve })

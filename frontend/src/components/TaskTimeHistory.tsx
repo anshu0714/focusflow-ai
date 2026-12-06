@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, api, type Task, type TimeEntry } from '../api'
+import { durationParts, formatDuration } from '../duration'
+
+const durationFields = ['Hours', 'Minutes', 'Seconds'] as const
 
 type Props = {
   task: Task
@@ -17,9 +20,11 @@ export default function TaskTimeHistory({ task, onUpdated, onSessionExpired }: P
   const [saveError, setSaveError] = useState('')
   const [message, setMessage] = useState('')
   const [editing, setEditing] = useState<TimeEntry | null>(null)
-  const [seconds, setSeconds] = useState('')
+  const [parts, setParts] = useState(['00', '00', '00'])
   const [note, setNote] = useState('')
   const manualId = useRef<string | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const history = useRef<HTMLElement>(null)
   const formId = useId()
 
   useEffect(() => {
@@ -36,16 +41,25 @@ export default function TaskTimeHistory({ task, onUpdated, onSessionExpired }: P
 
   function setEntry(entry: TimeEntry | null) {
     setEditing(entry)
-    setSeconds(entry ? String(entry.corrected_seconds ?? entry.duration_seconds) : '')
+    setParts(durationParts(entry?.corrected_seconds ?? entry?.duration_seconds ?? 0)
+      .map((part) => String(part).padStart(2, '0')))
     setNote(entry?.note ?? '')
     setSaveError('')
   }
 
+  function openEditor(entry: TimeEntry | null) {
+    setEntry(entry)
+    setMessage('')
+    dialog.current?.showModal()
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const duration = Number(seconds)
-    if (seconds === '' || !Number.isInteger(duration) || duration < (editing ? 0 : 1) || duration > 86400) {
-      setSaveError('Enter a valid duration in whole seconds.')
+    const [hours, minutes, seconds] = parts.map(Number)
+    const duration = hours * 3600 + minutes * 60 + seconds
+    if (parts.some((part) => !/^\d+$/.test(part)) || minutes > 59 || seconds > 59
+      || duration < (editing ? 0 : 1) || duration > 86400) {
+      setSaveError('Enter a duration of up to 24 hours, with minutes and seconds between 0 and 59.')
       return
     }
     setSaving(true)
@@ -59,7 +73,8 @@ export default function TaskTimeHistory({ task, onUpdated, onSessionExpired }: P
       onUpdated(updated)
       setMessage(editing ? 'Time entry updated.' : 'Time entry added.')
       if (!editing) setPage(0)
-      setEntry(null)
+      dialog.current?.close()
+      history.current?.focus()
       setLoading(true)
       reload((value) => value + 1)
     } catch (error) {
@@ -71,49 +86,92 @@ export default function TaskTimeHistory({ task, onUpdated, onSessionExpired }: P
   }
 
   return (
-    <section aria-label={`Time history for ${task.title}`} className="mt-3 space-y-3 border-t border-slate-800 pt-3">
-      {loading ? <p role="status">Loading time entries…</p> : loadError ? (
-        <div><p role="alert">{loadError}</p><button type="button" className="action-secondary"
-          onClick={() => { setLoading(true); reload((value) => value + 1) }}>Retry</button></div>
-      ) : <>
-        {!entries.length && <p>No time entries on this page.</p>}
-        <ul className="space-y-2">
-          {entries.map((entry) => <li key={entry.id} className="rounded-lg border border-slate-800 p-2 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{entry.source === 'MANUAL' ? 'Manual · Logged ' : 'Timed · Started '}{new Date(entry.started_at).toLocaleString()}
-                {entry.duration_seconds === null ? ' · Running' : ` · ${entry.corrected_seconds ?? entry.duration_seconds} s`}
-                {entry.corrected_seconds !== null && ` · Corrected (original ${entry.duration_seconds} s)`}
-              </span>
-              {entry.stopped_at && <button type="button" disabled={saving} className="action-secondary"
-                onClick={() => setEntry(entry)}>Edit entry</button>}
-            </div>
-            {entry.note && <p className="mt-1 whitespace-pre-wrap break-words text-slate-300">{entry.note}</p>}
-          </li>)}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          {page > 0 && <button type="button" className="action-secondary"
-            onClick={() => { setLoading(true); setPage(page - 1) }}>Previous page</button>}
-          {entries.length === 20 && <button type="button" className="action-secondary"
-            onClick={() => { setLoading(true); setPage(page + 1) }}>Next page</button>}
-        </div>
-      </>}
-      <form onSubmit={(event) => void save(event)} className="space-y-2">
-        <h4 className="font-medium">{editing ? 'Correct time entry' : 'Add missed time'}</h4>
-        <fieldset disabled={saving} className="flex flex-col gap-2">
-          <label htmlFor={`${formId}-duration`}>Duration (seconds)</label>
-          <input id={`${formId}-duration`} type="number" required min={editing ? 0 : 1} max={86400}
-            value={seconds} onChange={(event) => setSeconds(event.target.value)} className="rounded-lg border border-slate-600 bg-slate-950 p-2" />
-          <label htmlFor={`${formId}-note`}>Note (optional)</label>
-          <textarea id={`${formId}-note`} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)}
-            className="rounded-lg border border-slate-600 bg-slate-950 p-2" />
+    <div className="mt-2 overflow-hidden rounded-xl border border-slate-700 bg-[#0e1825]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-800/30 px-3 py-2">
+        <h4 className="flex items-center gap-2 text-sm font-semibold">
+          <svg aria-hidden="true" className="size-4 text-teal-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          Time history
+        </h4>
+        <button type="button" className="rounded-lg border border-teal-300/30 px-2.5 py-1.5 text-xs font-medium text-teal-100 hover:bg-teal-300/10" onClick={() => openEditor(null)}>Add time</button>
+      </div>
+      <section ref={history} tabIndex={-1} aria-label={`Time history for ${task.title}`} className="px-3 py-2 text-sm">
+        {loading ? <p role="status">Loading time entries…</p> : loadError ? (
+          <div><p role="alert">{loadError}</p><button type="button" className="action-secondary"
+            onClick={() => { setLoading(true); reload((value) => value + 1) }}>Retry</button></div>
+        ) : <>
+          {!entries.length && <p>No time entries on this page.</p>}
+          <ul className="divide-y divide-slate-800">
+            {entries.map((entry) => <li key={entry.id} className="py-2 text-sm">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[minmax(4rem,0.65fr)_minmax(8rem,1.2fr)_minmax(4rem,0.7fr)_minmax(0,1.5fr)_2rem]">
+                <span><span className="inline-block rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-200">{entry.source === 'MANUAL' ? 'Manual' : 'Timed'}</span></span>
+                <time dateTime={entry.started_at} className="col-span-full row-start-2 text-xs text-slate-400 sm:col-span-1 sm:row-start-auto">
+                  {new Date(entry.started_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+                <span className="tabular-nums">{entry.duration_seconds === null ? 'Running' : formatDuration(entry.corrected_seconds ?? entry.duration_seconds)}
+                  {entry.corrected_seconds !== null && <span className="block text-xs text-slate-400">Corrected (original {formatDuration(entry.duration_seconds ?? 0)})</span>}
+                </span>
+                <div className="col-span-full row-start-3 min-w-0 sm:col-span-1 sm:row-start-auto">
+                  {entry.note ? (
+                    <p title={entry.note} className="truncate text-sm text-slate-300">
+                      <span className="mr-1 text-xs font-medium text-slate-400">Note:</span><span>{entry.note}</span>
+                    </p>
+                  ) : <span className="hidden text-xs text-slate-500 sm:inline">—</span>}
+                </div>
+                {entry.stopped_at && (
+                  <button type="button" aria-label="Edit entry" title="Edit time entry"
+                    className="grid size-8 place-items-center rounded-md text-slate-300 hover:bg-slate-800"
+                    onClick={() => openEditor(entry)}>
+                    <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m15 5 4 4M4 20l4-.8L20 7.2a2.8 2.8 0 0 0-4-4L4.8 15.9 4 20Z" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            </li>)}
+          </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="action-primary">{saving ? 'Saving…' : editing ? 'Save correction' : 'Add time'}</button>
-            {editing && <button type="button" className="action-secondary" onClick={() => setEntry(null)}>Cancel</button>}
+            {page > 0 && <button type="button" className="action-secondary"
+              onClick={() => { setLoading(true); setPage(page - 1) }}>Previous page</button>}
+            {entries.length === 20 && <button type="button" className="action-secondary"
+              onClick={() => { setLoading(true); setPage(page + 1) }}>Next page</button>}
           </div>
-        </fieldset>
-        {saveError && <p role="alert">{saveError}</p>}
-        {message && <p role="status">{message}</p>}
-      </form>
-    </section>
+        </>}
+      </section>
+      {message && <p role="status" className="px-3 pb-2 text-sm text-teal-200">{message}</p>}
+      <dialog ref={dialog} aria-labelledby={`${formId}-title`}
+        onCancel={(event) => { if (saving) event.preventDefault() }}
+        className="time-entry-dialog fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-slate-600 bg-[#121d2b] p-5 text-slate-100 shadow-2xl backdrop:bg-slate-950/75 backdrop:backdrop-blur-[2px] sm:p-6">
+        <form onSubmit={(event) => void save(event)} className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h4 id={`${formId}-title`} className="text-xl font-semibold">{editing ? 'Edit time entry' : 'Add missed time'}</h4>
+            <button type="button" aria-label="Close dialog" disabled={saving} onClick={() => dialog.current?.close()}
+              className="grid size-8 place-items-center rounded-lg text-lg text-slate-300 hover:bg-slate-800">×</button>
+          </div>
+        <fieldset disabled={saving} className="flex min-w-0 flex-col gap-4 text-sm">
+            <div role="group" aria-label="Duration" className="grid grid-cols-3 gap-2 sm:gap-3">
+              {durationFields.map((field, index) => (
+                <label key={field} className="grid min-w-0 gap-2 text-xs font-medium text-slate-300">
+                  <span>{field}</span>
+                  <input type="number" inputMode="numeric" required min={0} max={index === 0 ? 24 : 59}
+                    value={parts[index]} onChange={(event) => setParts((previous) => previous.map((part, partIndex) => partIndex === index ? event.target.value : part))}
+                    className="block w-full min-w-0 rounded-xl border border-slate-600 bg-[#0b1420] p-2.5 text-center text-lg font-semibold tabular-nums text-slate-100" />
+                </label>
+              ))}
+            </div>
+            <div className="grid gap-2">
+              <label htmlFor={`${formId}-note`} className="font-medium">Note (optional)</label>
+              <textarea id={`${formId}-note`} rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)}
+                className="min-w-0 rounded-lg border border-slate-600 bg-slate-950 p-2" />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="action-secondary" onClick={() => dialog.current?.close()}>Cancel</button>
+              <button type="submit" className="action-primary">{saving ? 'Saving…' : 'Save'}</button>
+            </div>
+          </fieldset>
+          {saveError && <p role="alert">{saveError}</p>}
+        </form>
+      </dialog>
+    </div>
   )
 }

@@ -23,6 +23,20 @@ body {
 }
 
 @layer components {
+  .focus-workspace {
+    background: radial-gradient(ellipse at 65% 0%, #101b2a 0%, #0a111c 52%, #080f19 100%);
+  }
+  .focus-surface {
+    border: 1px solid #243347;
+    background: linear-gradient(115deg, #121d2b, #101925);
+  }
+  .focus-surface.task-row-completed {
+    border-color: #244049;
+    background: linear-gradient(105deg, #10262c, #101b29 65%);
+  }
+  @media (min-width: 1280px) {
+    .task-row { grid-template-columns: minmax(0, 1fr) auto; }
+  }
   :where(button, input, select, textarea) {
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
       box-shadow 150ms ease, transform 120ms ease;
@@ -41,7 +55,17 @@ body {
     @apply rounded-xl border border-slate-700 bg-slate-800/35 px-3 py-2 text-sm font-medium text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
-  .workspace-panel:not([hidden]) { animation: workspace-enter 180ms ease-out both; }
+  .workspace-panel:not([hidden]), .time-entry-dialog[open], .workspace-dialog[open] { animation: workspace-enter 180ms ease-out both; }
+
+  .task-dialog-field {
+    @apply block min-w-0 text-sm font-medium text-slate-200;
+  }
+  .task-action-icon {
+    @apply grid size-9 shrink-0 place-items-center rounded-lg;
+  }
+  .task-dialog-field :is(input, textarea, select) {
+    @apply mt-2 block min-h-10 w-full min-w-0 rounded-xl border border-slate-700 bg-[#0b1420] px-3 py-2 font-normal text-slate-100 placeholder:text-slate-500;
+  }
 
   .workspace-card {
     box-shadow: 0 3px 14px #0002;
@@ -61,5 +85,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   :where(button, input, select, textarea, .workspace-card, .task-progress-fill) { transition: none !important; }
-  .workspace-panel:not([hidden]) { animation: none; }
+  .workspace-panel:not([hidden]), .time-entry-dialog[open], .workspace-dialog[open] { animation: none; }
 }

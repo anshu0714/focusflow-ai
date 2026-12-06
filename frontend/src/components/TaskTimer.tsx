@@ -1,20 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, api, type Task } from '../api'
 import TaskTimeHistory from './TaskTimeHistory'
+import { formatDuration } from '../duration'
 
 type Props = {
   task: Task
   onUpdated: (task: Task) => void
   onSessionExpired: () => void
+  children?: ReactNode
+  actions?: ReactNode
 }
 
-function formatDuration(seconds: number) {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return [hours, minutes, seconds % 60].map((value) => String(value).padStart(2, '0')).join(':')
-}
-
-export default function TaskTimer({ task, onUpdated, onSessionExpired }: Props) {
+export default function TaskTimer({ task, onUpdated, onSessionExpired, children, actions }: Props) {
   const [now, setNow] = useState(Date.now)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -54,10 +51,12 @@ export default function TaskTimer({ task, onUpdated, onSessionExpired }: Props) 
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={`text-sm font-medium tabular-nums ${running ? 'text-teal-200' : 'text-slate-400'}`}>
-          Tracked {formatDuration((task.tracked_seconds ?? 0) + elapsed)}
+    <>
+      <div role="group" aria-label={`Controls for ${task.title}`} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 xl:justify-end">
+        <span className={`rounded-lg border border-slate-800 bg-slate-950/30 px-2 py-1 text-xs font-medium tabular-nums ${running ? 'text-teal-200' : 'text-slate-300'}`}>
+          {task.status === 'COMPLETED' && !task.tracked_seconds
+            ? 'No time recorded'
+            : `Tracked ${formatDuration((task.tracked_seconds ?? 0) + elapsed)}`}
         </span>
         {running && <span className="flex items-center gap-1.5 text-xs font-medium text-teal-200">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-teal-300 motion-safe:animate-pulse" />
@@ -69,8 +68,8 @@ export default function TaskTimer({ task, onUpdated, onSessionExpired }: Props) 
               aria-label={`${actionLabel} for ${task.title}`}
               onBlur={() => setHintDismissed(false)}
               onKeyDown={(event) => { if (event.key === 'Escape') setHintDismissed(true) }}
-              className={`grid size-11 place-items-center p-0 ${running ? 'action-primary' : 'action-secondary'}`}>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              className={`grid size-8 place-items-center rounded-lg border text-sm disabled:opacity-50 ${running ? 'border-teal-300/40 bg-teal-300/15 text-teal-200 hover:bg-teal-300/25' : 'border-slate-700 text-teal-200 hover:bg-slate-800'}`}>
+              <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor">
                 {running ? <rect x="6" y="6" width="12" height="12" rx="2" /> : <path d="M8 5.5a1 1 0 0 0-1.5.86v11.28a1 1 0 0 0 1.5.86l9.5-5.64a1 1 0 0 0 0-1.72z" />}
               </svg>
             </button>
@@ -81,16 +80,30 @@ export default function TaskTimer({ task, onUpdated, onSessionExpired }: Props) 
             )}
           </div>
         )}
+        {task.status === 'COMPLETED' && task.completed_at && (
+          <time dateTime={task.completed_at} className="text-xs text-slate-400">
+            Completed {new Date(task.completed_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+          </time>
+        )}
+        {children}
+        <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0">
+          <button type="button" aria-expanded={historyOpen}
+            aria-label={historyOpen ? 'Hide time history' : 'Time history'}
+            title={historyOpen ? 'Hide time history' : 'Time history'} onClick={() => setHistoryOpen(!historyOpen)}
+            className={`task-action-icon ${historyOpen ? 'bg-teal-300/15 text-teal-200' : 'text-slate-300 hover:bg-slate-800'}`}>
+            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V6m0 6h6m3-4v5l3 2" />
+            </svg>
+          </button>
+          {actions}
+        </div>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="col-span-full text-sm text-red-300">{error}</p>}
       {message && <p role="status" className="sr-only">{message}</p>}
-      {task.status === 'COMPLETED' && <p className="mt-2 text-sm text-slate-400">
-        Estimated {task.estimated_minutes} min · {task.tracked_seconds ? `Recorded ${formatDuration(task.tracked_seconds)}` : 'No positive duration recorded'}
-        {task.completed_at && ` · Completed ${new Date(task.completed_at).toLocaleString()}`}
-      </p>}
-      <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}
-        className="mt-2 action-secondary">{historyOpen ? 'Hide time history' : 'Time history'}</button>
-      {historyOpen && <TaskTimeHistory task={task} onUpdated={onUpdated} onSessionExpired={onSessionExpired} />}
-    </div>
+      {historyOpen && <div className="col-span-full min-w-0">
+        <TaskTimeHistory task={task} onUpdated={onUpdated} onSessionExpired={onSessionExpired} />
+      </div>}
+    </>
   )
 }

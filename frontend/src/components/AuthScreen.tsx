@@ -47,9 +47,9 @@ export default function AuthScreen({ onAuthenticated }: Props) {
           <h2 className="text-2xl font-semibold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
           <p className="mt-2 text-sm text-slate-400">{mode === 'login' ? 'Sign in to continue to your dashboard.' : 'Start organizing your work in one place.'}</p>
           <div className="mt-7 space-y-5">
-            {mode === 'register' && <label className="block text-sm font-medium">Name<input aria-label="Name" className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5" value={name} onChange={(event) => setName(event.target.value)} /></label>}
-            <label className="block text-sm font-medium">Email<input aria-label="Email" type="email" className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label className="block text-sm font-medium">Password<input aria-label="Password" type="password" className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            {mode === 'register' && <label className="task-dialog-field">Name<input aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} /></label>}
+            <label className="task-dialog-field">Email<input aria-label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label className="task-dialog-field">Password<input aria-label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </div>
           {error && <p role="alert" className="mt-4 rounded-lg border border-red-800 bg-red-950/60 p-3 text-sm text-red-200">{error}</p>}
           <button disabled={submitting} className="action-primary mt-6 w-full py-3">{submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>

@@ -17,7 +17,7 @@ Implemented. Apply the timer migration before running the updated API against an
 
 Feedback workflow implemented. Apply the feedback migration and use **Time history** on a task card to add missed time, adjust a finished session, or record an optional note. Pilot data collection is ready to begin.
 
-Local demo: start and stop a timer, open **Time history**, add 120 seconds with a note, edit the manual entry to 90 seconds, and confirm that the task total drops by 30 seconds while the original 120 seconds remains visible. Mark the task complete and check the completion summary.
+Local demo: start and stop a timer, then open **Time history** to review the session. Open the **Add time** dialog and save 120 seconds with a note. Use the entry's edit icon to open the correction dialog and save 90 seconds. Confirm that the task total drops by 30 seconds while the original 120 seconds remains visible. Mark the task complete and check the completion summary.
 
 - Add a session history, manual entries, corrections with original values retained, optional notes, and a completion summary. Distinguish timed, manual, and corrected observations.
 - Capture completion time and define how reopened tasks and incomplete or interrupted sessions enter the dataset. Keep an immutable pre-work estimate snapshot and treat untracked work as missing data.
