@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { Task } from './api'
+import type { Task, TimeEntry } from './api'
 
 const user = { id: 'user-1', name: 'Anshu', email: 'anshu@example.com', created_at: '2026-11-26T00:00:00Z', updated_at: '2026-11-26T00:00:00Z' }
 const baseTask: Task = { id: 'task-1', title: 'Write project report', description: 'Draft Day 3', due_at: '2026-11-27T10:00:00Z', estimated_minutes: 60, priority: 'HIGH', status: 'TODO', source: 'MANUAL', created_at: '2026-11-26T00:00:00Z', updated_at: '2026-11-26T00:00:00Z' }
@@ -16,6 +16,7 @@ function json(body: unknown, status = 200) {
 function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; listError?: boolean; aiError?: boolean; aiResponse?: Promise<Response>; planningError?: boolean; logoutError?: boolean } = {}) {
   let authenticated = options.authenticated ?? false
   let tasks = [...(options.initialTasks ?? [])]
+  let entries: TimeEntry[] = []
   const calls: Array<{ path: string; method: string; init?: RequestInit }> = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost'); const method = init?.method ?? 'GET'
@@ -51,6 +52,38 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
       tasks = [created, ...tasks]; return json(created, 201)
     }
     const taskId = url.pathname.split('/').at(-1)!
+    const history = /^\/api\/tasks\/([^/]+)\/time-entries(?:\/([^/]+))?$/.exec(url.pathname)
+    if (history) {
+      if (method === 'GET') return json(entries)
+      const [, id, entryId] = history
+      const body = JSON.parse(String(init?.body))
+      if (method === 'POST') {
+        entries = [{ id: body.entry_id, source: 'MANUAL', started_at: new Date().toISOString(),
+          stopped_at: new Date().toISOString(), duration_seconds: body.duration_seconds,
+          corrected_seconds: null, note: body.note }, ...entries]
+      } else {
+        entries = entries.map((entry) => entry.id === entryId
+          ? { ...entry, corrected_seconds: body.duration_seconds, note: body.note } : entry)
+      }
+      const tracked = entries.reduce((total, entry) => total + (entry.corrected_seconds ?? entry.duration_seconds ?? 0), 0)
+      const updated = { ...tasks.find((task) => task.id === id)!, tracked_seconds: tracked }
+      tasks = tasks.map((task) => task.id === id ? updated : task)
+      return json(updated)
+    }
+    const timer = /^\/api\/tasks\/([^/]+)\/timer\/(start|stop)$/.exec(url.pathname)
+    if (timer && method === 'POST') {
+      const [, id, action] = timer
+      const current = tasks.find((task) => task.id === id)!
+      const { entry_id } = JSON.parse(String(init?.body))
+      const updated = {
+        ...current,
+        active_timer_id: action === 'start' ? entry_id : null,
+        active_timer_started_at: action === 'start' ? new Date().toISOString() : null,
+        tracked_seconds: action === 'stop' ? 90 : (current.tracked_seconds ?? 0),
+      }
+      tasks = tasks.map((task) => task.id === id ? updated : task)
+      return json(updated)
+    }
     if (url.pathname.startsWith('/api/tasks/') && method === 'PATCH') {
       const update = JSON.parse(String(init?.body)); const current = tasks.find((task) => task.id === taskId)!
       const updated = { ...current, ...update, updated_at: '2026-11-26T01:00:00Z' }
@@ -67,6 +100,57 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
 
 beforeEach(() => { document.cookie = 'focusflow_csrf=test-csrf; path=/' })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+it('adds missed time and shows the original duration after correction', async () => {
+  mockApi({ authenticated: true, initialTasks: [baseTask] })
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Time history' }))
+  fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '120' } })
+  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Forgot the timer' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add time' }))
+  const editEntry = await screen.findByRole('button', { name: 'Edit entry' })
+  expect(screen.getByText('Forgot the timer', { selector: 'p' })).toBeVisible()
+  fireEvent.click(editEntry)
+  fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '90' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save correction' }))
+  expect(await screen.findByText(/Corrected \(original 120 s\)/)).toBeVisible()
+  expect(screen.getByText('Tracked 00:01:30')).toBeVisible()
+})
+
+it('opens on tasks and preserves unsaved notes when switching workspaces', async () => {
+  mockApi({ authenticated: true })
+  render(<App />)
+  const tasks = await screen.findByRole('button', { name: 'Tasks' })
+  const notes = screen.getByRole('button', { name: 'AI Notes' })
+  expect(tasks).toHaveAttribute('aria-current', 'page')
+  expect(screen.queryByRole('textbox', { name: 'Natural-language note' })).not.toBeInTheDocument()
+  fireEvent.click(notes)
+  const note = screen.getByRole('textbox', { name: 'Natural-language note' })
+  fireEvent.change(note, { target: { value: 'Draft my report' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+  expect(await screen.findByLabelText('Daily capacity')).toBeVisible()
+  expect(note).not.toBeVisible()
+  fireEvent.click(notes)
+  expect(note).toBeVisible()
+  expect(note).toHaveValue('Draft my report')
+})
+
+it('starts a task timer, restores it on remount, and stops the same entry', async () => {
+  const { calls } = mockApi({ authenticated: true, initialTasks: [baseTask] })
+  const first = render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Start timer for Write project report' }))
+  const stopControl = await screen.findByRole('button', { name: 'Stop timer for Write project report' })
+  expect(stopControl).toHaveTextContent('')
+  expect(screen.getByText('Running')).toBeVisible()
+  first.unmount()
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop timer for Write project report' }))
+  expect(await screen.findByText('Tracked 00:01:30')).toBeInTheDocument()
+  const start = calls.find(({ path }) => path.endsWith('/timer/start'))
+  const stop = calls.find(({ path }) => path.endsWith('/timer/stop'))
+  expect(start?.init?.body).toBeDefined()
+  expect(stop?.init?.body).toBe(start?.init?.body)
+})
 
 describe('authentication', () => {
   it('logs in and opens the protected dashboard', async () => {
@@ -122,6 +206,9 @@ describe('dashboard tasks', () => {
     render(<App />)
     await screen.findByText('No tasks yet')
 
+    expect(screen.queryByRole('textbox', { name: 'Task title' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /new task/i }))
+    expect(screen.getByLabelText('Task title')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Read research paper' } })
     fireEvent.change(screen.getByLabelText('Estimated minutes'), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -134,6 +221,8 @@ describe('dashboard tasks', () => {
 
     fireEvent.change(screen.getByLabelText('Status for Review research paper'), { target: { value: 'COMPLETED' } })
     expect(await screen.findByText('Task status updated.')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuenow', '1')
+    expect(screen.getByText('1 of 1 complete')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review research paper' })).not.toBeInTheDocument())
 
@@ -156,6 +245,7 @@ describe('AI task extraction', () => {
     mockApi({ authenticated: true, aiResponse: pending })
     render(<App />)
     await screen.findByText('No tasks yet')
+    fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
     fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'Prepare my presentation.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
     expect(screen.getByRole('button', { name: 'Extracting…' })).toBeDisabled()
@@ -167,6 +257,7 @@ describe('AI task extraction', () => {
     const { calls } = mockApi({ authenticated: true })
     render(<App />)
     await screen.findByText('No tasks yet')
+    fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
     fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'Prepare my presentation.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
     const title = await screen.findByLabelText('Suggestion 1 title')
@@ -175,6 +266,7 @@ describe('AI task extraction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept and save' }))
 
     expect(await screen.findByText('Accepted and saved as a task.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }))
     expect(await screen.findByRole('heading', { name: 'Prepare final presentation' })).toBeInTheDocument()
     const createCall = calls.find((call) => call.path === '/api/tasks' && call.method === 'POST')
     expect(JSON.parse(String(createCall?.init?.body))).toMatchObject({ title: 'Prepare final presentation', estimated_minutes: 75 })
@@ -184,6 +276,7 @@ describe('AI task extraction', () => {
     const { calls } = mockApi({ authenticated: true })
     render(<App />)
     await screen.findByText('No tasks yet')
+    fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
     fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'Prepare my presentation.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
     await screen.findByLabelText('Suggestion 1 title')
@@ -197,11 +290,13 @@ describe('AI task extraction', () => {
     mockApi({ authenticated: true, aiError: true })
     render(<App />)
     await screen.findByText('No tasks yet')
+    fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
     fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'Extract this task.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('AI extraction is unavailable')
-    expect(screen.getByRole('button', { name: 'Create task' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }))
+    expect(screen.getByRole('button', { name: /new task/i })).toBeEnabled()
   })
 })
 
@@ -209,6 +304,7 @@ describe('deterministic planning', () => {
   it('loads and saves planning preferences', async () => {
     const { calls } = mockApi({ authenticated: true })
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
     const capacity = await screen.findByLabelText('Daily capacity')
     expect(capacity).toHaveValue(480)
     fireEvent.change(capacity, { target: { value: '300' } })
@@ -223,6 +319,7 @@ describe('deterministic planning', () => {
   it('generates scheduled and unscheduled sections and removes a slot', async () => {
     mockApi({ authenticated: true })
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
     await screen.findByLabelText('Daily capacity')
     fireEvent.click(screen.getByRole('button', { name: 'Generate schedule' }))
     expect(await screen.findByRole('heading', { name: 'Weekly schedule preview' })).toBeInTheDocument()
@@ -237,6 +334,7 @@ describe('deterministic planning', () => {
   it('confirms only the reviewed proposal', async () => {
     const { calls } = mockApi({ authenticated: true })
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
     await screen.findByLabelText('Daily capacity')
     fireEvent.click(screen.getByRole('button', { name: 'Generate schedule' }))
     await screen.findByText('Scheduled report')
@@ -249,9 +347,11 @@ describe('deterministic planning', () => {
   it('shows planning API failures without affecting task tools', async () => {
     mockApi({ authenticated: true, planningError: true })
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
     await screen.findByLabelText('Daily capacity')
     fireEvent.click(screen.getByRole('button', { name: 'Generate schedule' }))
     expect(await screen.findByText('Unable to generate this proposal.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create task' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }))
+    expect(screen.getByRole('button', { name: /new task/i })).toBeEnabled()
   })
 })

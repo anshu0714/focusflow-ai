@@ -52,7 +52,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
             <label className="block text-sm font-medium">Password<input aria-label="Password" type="password" className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </div>
           {error && <p role="alert" className="mt-4 rounded-lg border border-red-800 bg-red-950/60 p-3 text-sm text-red-200">{error}</p>}
-          <button disabled={submitting} className="mt-6 w-full rounded-lg bg-cyan-300 px-4 py-3 font-semibold text-slate-950 disabled:opacity-60">{submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+          <button disabled={submitting} className="action-primary mt-6 w-full py-3">{submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
           <button type="button" onClick={switchMode} className="mt-4 w-full text-sm text-cyan-300 hover:text-cyan-200">{mode === 'login' ? 'Need an account? Register' : 'Already registered? Sign in'}</button>
         </form>
       </section>

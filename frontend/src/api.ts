@@ -20,6 +20,20 @@ export type Task = {
   source: 'MANUAL' | 'AI_SUGGESTION'
   created_at: string
   updated_at: string
+  tracked_seconds?: number
+  active_timer_id?: string | null
+  active_timer_started_at?: string | null
+  completed_at?: string | null
+}
+
+export type TimeEntry = {
+  id: string
+  source: 'TIMED' | 'MANUAL'
+  started_at: string
+  stopped_at: string | null
+  duration_seconds: number | null
+  corrected_seconds: number | null
+  note: string | null
 }
 
 export type TaskInput = {
@@ -150,12 +164,29 @@ export const api = {
     logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
   },
   tasks: {
+    timeEntries: (id: string, offset: number) =>
+      request<TimeEntry[]>(`/api/tasks/${id}/time-entries?offset=${offset}`),
+    addTime: (id: string, entryId: string, duration: number, note: string) =>
+      request<Task>(`/api/tasks/${id}/time-entries`, {
+        method: 'POST',
+        body: JSON.stringify({ entry_id: entryId, duration_seconds: duration, note }),
+      }),
+    correctTime: (id: string, entryId: string, duration: number | null, note: string) =>
+      request<Task>(`/api/tasks/${id}/time-entries/${entryId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ duration_seconds: duration, note }),
+      }),
     list: () => request<TaskList>('/api/tasks?limit=100'),
     create: (input: TaskInput) =>
       request<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(input) }),
     update: (id: string, input: Partial<TaskInput>) =>
       request<Task>(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
     delete: (id: string) => request<void>(`/api/tasks/${id}`, { method: 'DELETE' }),
+    timer: (id: string, action: 'start' | 'stop', entryId: string) =>
+      request<Task>(`/api/tasks/${id}/timer/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ entry_id: entryId }),
+      }),
   },
   ai: {
     extractTasks: (note: string) =>

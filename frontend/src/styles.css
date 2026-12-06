@@ -17,7 +17,49 @@ body {
   min-height: 100vh;
 }
 
-a:focus-visible {
-  outline: 3px solid #67e8f9;
-  outline-offset: 4px;
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 3px;
+}
+
+@layer components {
+  :where(button, input, select, textarea) {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+      box-shadow 150ms ease, transform 120ms ease;
+  }
+
+  button:not(:disabled) { cursor: pointer; }
+  button:not(:disabled):active { transform: translateY(1px); }
+  :where(select, input:not([type="checkbox"]), textarea):hover { border-color: #526278; }
+
+  .action-primary {
+    @apply rounded-xl bg-teal-300 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-teal-200 disabled:cursor-not-allowed disabled:opacity-60;
+    box-shadow: 0 1px 2px #0003, inset 0 1px 0 #fff4;
+  }
+
+  .action-secondary {
+    @apply rounded-xl border border-slate-700 bg-slate-800/35 px-3 py-2 text-sm font-medium text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .workspace-panel:not([hidden]) { animation: workspace-enter 180ms ease-out both; }
+
+  .workspace-card {
+    box-shadow: 0 3px 14px #0002;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  @media (hover: hover) {
+    .workspace-card:hover { border-color: #3a4c63; box-shadow: 0 6px 18px #0003; }
+  }
+}
+
+@keyframes workspace-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  :where(button, input, select, textarea, .workspace-card, .task-progress-fill) { transition: none !important; }
+  .workspace-panel:not([hidden]) { animation: none; }
 }
