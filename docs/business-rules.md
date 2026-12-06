@@ -20,9 +20,17 @@
 - Every lookup and mutation filters by both task ID and authenticated user ID. Another user's task returns the same `404` as a missing task.
 - Deadlines are optional; when present they inform ordering and conflicts but do not justify exceeding capacity.
 - Due timestamps require an explicit timezone offset, are normalized to UTC by the API, and are displayed and grouped in the browser's local timezone. A task is overdue before local midnight, due today from local midnight to the next local midnight, and upcoming after that; undated active tasks are included as upcoming work.
-- Task status may be `TODO`, `IN_PROGRESS`, or `COMPLETED`. The current schema does not store a separate completion timestamp.
+- Task status may be `TODO`, `IN_PROGRESS`, or `COMPLETED`. A new completion records server UTC time. Reopening clears that timestamp and retains time entries. Legacy completed tasks may lack a timestamp.
 - Deletion requires an explicit confirmation in the frontend.
 - Duration-splitting policy is an open decision. Until decided, the scheduler must not split a task silently.
+
+## Task timers
+
+- One timer may run per account on an owned, incomplete task. Starting or stopping a timer leaves task status unchanged.
+- The server records start and stop instants. The task total sums closed sessions and the interface also shows the running session's elapsed time. Reloading the page or signing out does not stop the timer.
+- Completing a task stops its active session atomically. A task completed without tracking has no duration observation.
+- Sessions measure elapsed time while the timer is running. Pause by stopping the timer before interruptions and start a new session when work resumes.
+- A manual entry records a reported duration and its logging time. Corrections apply only to closed entries, preserve the original duration and timestamps, and replace the duration used in totals. Notes are optional and limited to 500 characters.
 
 ## AI suggestions and approval
 

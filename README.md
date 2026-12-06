@@ -6,6 +6,8 @@ FocusFlow AI is an MCA AI & ML minor project for converting natural-language not
 
 See `docs/submission-overview.md` for an evaluator-oriented explanation and `docs/demo-guide.md` for the presentation sequence.
 
+The [AI/ML upgrade roadmap](docs/ai-ml-upgrade-roadmap.md) tracks the work after the MVP. Task timers require `python -m alembic upgrade head` from `backend/` before starting the API. Start and stop the timer on a task card to record multiple sessions. Completing the task stops its timer automatically.
+
 ## Prerequisites
 
 - Windows PowerShell 5.1 or PowerShell 7

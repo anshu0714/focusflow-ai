@@ -1,5 +1,7 @@
 # Seven-Day Implementation Roadmap
 
+The AI/ML upgrade continues in [the six-week upgrade roadmap](docs/ai-ml-upgrade-roadmap.md).
+
 Each task is independently verifiable and should be completed before starting a dependent task.
 
 ## Day 1 — Project foundation

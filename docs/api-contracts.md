@@ -25,6 +25,23 @@ Task shape: `{ id, title, description, due_at, estimated_minutes, priority, stat
 
 All task routes require authentication. `POST`, `PATCH`, and `DELETE` also require the CSRF header. Unknown or unowned IDs return `404` to avoid resource enumeration. Clients cannot set `id`, `user_id`, `source`, `created_at`, or `updated_at`. Titles are 1–200 trimmed characters, descriptions are at most 2,000 characters, durations are 1–1,440 minutes, and submitted due times require an explicit UTC offset.
 
+### Task timers
+
+Task responses additionally report `tracked_seconds` (sum of closed sessions), `active_timer_id`, and `active_timer_started_at` (UTC or null).
+
+- `POST /api/tasks/{task_id}/timer/start` with `{ entry_id }` (client-generated UUID) returns the current task. Reuse the UUID when retrying the same start. Completed tasks and a running timer elsewhere on the account return `409`.
+- `POST /api/tasks/{task_id}/timer/stop` with `{ entry_id }` targets a specific session and returns the current task. Repeating a stop does not stop later sessions. Unknown or unowned tasks and entries return `404`.
+
+Both endpoints require authentication and CSRF. Updating a task to COMPLETED closes any running timer for that task in the same transaction.
+
+Task responses also expose `completed_at` (UTC or null).
+
+- `GET /api/tasks/{task_id}/time-entries?offset=0` returns up to 20 owned entries, newest first. Each includes `id`, `source` (TIMED or MANUAL), `started_at`, `stopped_at`, `duration_seconds`, `corrected_seconds`, and `note`. Manual timestamps represent logging time.
+- `POST /api/tasks/{task_id}/time-entries` adds missed time with a retry UUID `entry_id`, whole `duration_seconds` (1–86400), and optional `note` (max 500 characters). Returns the updated task.
+- `PATCH /api/tasks/{task_id}/time-entries/{entry_id}` updates a closed entry's `duration_seconds` (0–86400, or null to restore the original) and/or `note` (null or blank clears it). Returns the updated task. Running entries return `409`.
+
+Time history requires authentication. Writes also require CSRF. Unknown and unowned resources return `404`.
+
 ## AI extraction and review
 
 - `POST /api/ai/extract-tasks` — `{ note }` → `200 { suggestions, provider }`.

@@ -64,6 +64,12 @@ Index: `(user_id, created_at)`. The date range is constrained so start does not 
 
 Constraints prevent duplicate `(schedule_id, task_id)` and `(schedule_id, position)` pairs. Indexes support schedule/start-time and task lookups.
 
+## `task_time_entries`
+
+Feedback adds `source` (existing entries default to TIMED), nullable `corrected_seconds` and nullable `note`. Original timestamps and duration remain intact. The task total uses the correction when present. The `tasks.completed_at` column is nullable and is populated for new completions only.
+
+Each row stores a session UUID, task and user foreign keys, server UTC start and optional stop, recorded whole seconds, and an estimate snapshot taken at start. A partial unique index permits one open entry per user. Closed entries require an ordered stop and nonnegative duration. Task or user deletion cascades to its entries.
+
 ## Future schema (not implemented)
 
 The following entities remain design notes for later MVP days and do not exist in the current migration history.
