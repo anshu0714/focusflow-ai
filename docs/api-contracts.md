@@ -85,6 +85,8 @@ Weekdays use `0` for Monday through `6` for Sunday and must be unique. Times use
 
 ## Schedule preview and confirmation
 
+- `GET /api/planning/confirmed/latest` — authenticated read of the current user's most recently confirmed schedule, in the same shape as confirmation. Returns `200 null` when the user has no saved schedule. Block timestamps stay in UTC; the response timezone is the user's current planning display timezone.
+
 - `POST /api/planning/preview` — optional `{ start_date, end_date }` → `{ proposal_token, start_date, end_date, timezone, break_minutes, slots, unscheduled }`.
 - `POST /api/planning/confirm` — `{ proposal_token, start_date, end_date, slots }` → `201 { id, start_date, end_date, status, created_at, timezone, items }`.
 

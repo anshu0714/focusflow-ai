@@ -148,6 +148,21 @@ def preview_schedule(
     )
 
 
+@router.get("/confirmed/latest", response_model=ConfirmedScheduleResponse | None)
+def latest_confirmed_schedule(user: CurrentUser, db: DatabaseSession) -> ConfirmedScheduleResponse | None:
+    schedule = db.scalar(
+        select(Schedule)
+        .options(selectinload(Schedule.items).selectinload(ScheduleItem.task))
+        .where(Schedule.user_id == user.id, Schedule.status == "CONFIRMED")
+        .order_by(Schedule.created_at.desc(), Schedule.id.desc())
+        .limit(1)
+    )
+    if schedule is None:
+        return None
+    settings = settings_from_model(db.get(PlanningPreferences, user.id))
+    return schedule_response(schedule, settings.timezone)
+
+
 @router.post("/confirm", response_model=ConfirmedScheduleResponse, status_code=201)
 def confirm_schedule(
     payload: PlanningConfirmRequest,

@@ -89,6 +89,29 @@ def confirmation_payload(preview_body: dict) -> dict:
     }
 
 
+def test_latest_confirmed_schedule_returns_owned_saved_times(client: TestClient) -> None:
+    path = "/api/planning/confirmed/latest"
+    assert client.get(path).status_code == 401
+    register(client)
+    assert client.get(path).json() is None
+    create_task(client, "First schedule")
+    first = client.post("/api/planning/confirm", json=confirmation_payload(preview(client).json()), headers=csrf_headers(client))
+    assert first.status_code == 201
+    task = create_task(client, "Latest schedule")
+    proposal = preview(client).json()
+    payload = confirmation_payload(proposal)
+    payload["slots"] = [slot for slot in payload["slots"] if slot["task_id"] == task["id"]]
+    latest = client.post("/api/planning/confirm", json=payload, headers=csrf_headers(client))
+    assert latest.status_code == 201
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.json() == latest.json()
+    assert response.json()["items"][0]["start_at"] == payload["slots"][0]["start_at"]
+    with TestClient(app) as other:
+        register(other, "other-planner@example.com")
+        assert other.get(path).json() is None
+
+
 def test_preferences_defaults_creation_and_update(client: TestClient) -> None:
     register(client)
     default = client.get("/api/planning/preferences")
