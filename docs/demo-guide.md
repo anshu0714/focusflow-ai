@@ -25,8 +25,8 @@ Open **AI Notes** and submit:
 > Submit the database assignment by Friday at 5 PM; allow 120 minutes and treat it as high priority. Also review FastAPI authentication for 45 minutes and draft the viva introduction for 30 minutes. The authentication review and viva draft do not have confirmed deadlines.
 
 - Expected: loading then multiple editable cards; only the explicit assignment deadline is confirmed.
-- Edit one suggestion, accept the assignment and authentication review, and reject the viva introduction.
-- Expected: accepted suggestions use normal task creation; the rejected suggestion disappears and is never persisted.
+- Use the pencil to edit one suggestion. Select the assignment and authentication review, then click **Create selected (2)**. Use the trash icon to reject the viva introduction.
+- Expected: selected suggestions use normal task creation, while the rejected suggestion is marked as rejected and never persisted.
 - Mention strict Pydantic validation and controlled provider failures.
 
 ### 2:45–4:15 — Plan

@@ -374,7 +374,6 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
           </section>
         </section>
         <section id="workspace-notes" hidden={view !== 'notes'} aria-labelledby="notes-title" className="workspace-panel">
-          <h1 id="notes-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Turn notes into tasks</h1>
           <AIExtractor onTaskSaved={(task) => {
             setTasks((current) => [task, ...current])
             setSuccess('AI suggestion accepted and saved.')

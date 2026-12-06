@@ -290,6 +290,9 @@ describe('AI task extraction', () => {
     fireEvent.click(trigger)
     expect(screen.getByRole('textbox', { name: 'Task title' })).toHaveValue('')
   })
+})
+
+describe('AI task extraction', () => {
   it('submits a note, shows loading, and displays suggestions', async () => {
     let release!: (response: Response) => void
     const pending = new Promise<Response>((resolve) => { release = resolve })
@@ -301,25 +304,35 @@ describe('AI task extraction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
     expect(screen.getByRole('button', { name: 'Extracting…' })).toBeDisabled()
     release(json({ suggestions: [aiSuggestion], provider: 'mock' }))
-    expect(await screen.findByDisplayValue('Prepare presentation')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Prepare presentation' })).toBeInTheDocument()
   })
 
   it('edits and explicitly accepts a suggestion through task creation', async () => {
-    const { calls } = mockApi({ authenticated: true })
+    const { calls } = mockApi({ authenticated: true, aiResponse: Promise.resolve(json({
+      suggestions: [aiSuggestion, { ...aiSuggestion, id: 'suggestion-2', title: 'Review notes' }],
+      provider: 'mock',
+    })) })
     render(<App />)
     await screen.findByText('No tasks yet')
     fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
     fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'Prepare my presentation.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
-    const title = await screen.findByLabelText('Suggestion 1 title')
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit suggestion 1' }))
+    const title = screen.getByLabelText('Suggestion 1 title')
     fireEvent.change(title, { target: { value: 'Prepare final presentation' } })
     fireEvent.change(screen.getByLabelText('Suggestion 1 estimated minutes'), { target: { value: '75' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Accept and save' }))
+    expect(screen.getByRole('button', { name: 'Create selected (0)' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    expect(screen.getByRole('button', { name: 'Create selected (2)' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select suggestion 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create selected (1)' }))
 
     expect(await screen.findByText('Accepted and saved as a task.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Tasks' }))
     expect(await screen.findByRole('heading', { name: 'Prepare final presentation' })).toBeInTheDocument()
-    const createCall = calls.find((call) => call.path === '/api/tasks' && call.method === 'POST')
+    const createCalls = calls.filter((call) => call.path === '/api/tasks' && call.method === 'POST')
+    expect(createCalls).toHaveLength(1)
+    const [createCall] = createCalls
     expect(JSON.parse(String(createCall?.init?.body))).toMatchObject({ title: 'Prepare final presentation', estimated_minutes: 75 })
   })
 
@@ -330,8 +343,7 @@ describe('AI task extraction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
     fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'Prepare my presentation.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
-    await screen.findByLabelText('Suggestion 1 title')
-    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject suggestion 1' }))
 
     expect(screen.getByText('Rejected. This suggestion was not saved.')).toBeInTheDocument()
     expect(calls.filter((call) => call.path === '/api/tasks' && call.method === 'POST')).toHaveLength(0)
