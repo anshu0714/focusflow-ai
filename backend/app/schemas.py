@@ -1,6 +1,7 @@
 """Validated request and response schemas."""
 
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -148,12 +149,48 @@ class TaskResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    @field_validator("due_at", "created_at", "updated_at", mode="before")
+    tracked_seconds: int
+    active_timer_id: str | None
+    active_timer_started_at: datetime | None
+    completed_at: datetime | None
+
+    @field_validator("due_at", "created_at", "updated_at", "active_timer_started_at", "completed_at", mode="before")
     @classmethod
     def attach_utc_to_sqlite_datetimes(cls, value: datetime | None) -> datetime | None:
         if value is not None and value.tzinfo is None:
             return value.replace(tzinfo=UTC)
         return value
+
+
+class TaskTimerRequest(StrictRequest):
+    entry_id: UUID
+
+
+class TimeEntryUpdate(StrictRequest):
+    duration_seconds: int | None = Field(default=None, strict=True, ge=0, le=86400)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ManualTimeEntry(TimeEntryUpdate):
+    entry_id: UUID
+    duration_seconds: int = Field(strict=True, ge=1, le=86400)
+
+
+class TimeEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    source: Literal["TIMED", "MANUAL"]
+    started_at: datetime
+    stopped_at: datetime | None
+    duration_seconds: int | None
+    corrected_seconds: int | None
+    note: str | None
+
+    @field_validator("started_at", "stopped_at", mode="before")
+    @classmethod
+    def attach_utc(cls, value: datetime | None) -> datetime | None:
+        return value.replace(tzinfo=UTC) if value is not None and value.tzinfo is None else value
 
 
 class TaskListResponse(BaseModel):

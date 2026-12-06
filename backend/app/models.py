@@ -4,8 +4,8 @@ from datetime import UTC, date, datetime, time
 from enum import Enum
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Time, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Time, UniqueConstraint, func, select, text
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.database import Base
 
@@ -84,6 +84,32 @@ class TaskSource(str, Enum):
     AI_SUGGESTION = "AI_SUGGESTION"
 
 
+class TaskTimeEntry(Base):
+    __tablename__ = "task_time_entries"
+    __table_args__ = (
+        CheckConstraint(
+            "(stopped_at IS NULL AND duration_seconds IS NULL) OR "
+            "(stopped_at IS NOT NULL AND stopped_at >= started_at AND "
+            "duration_seconds IS NOT NULL AND duration_seconds >= 0)",
+            name="ck_task_time_entries_state",
+        ),
+        Index("ix_task_time_entries_task", "task_id"),
+        Index("uq_task_time_entries_active_user", "user_id", unique=True,
+              sqlite_where=text("stopped_at IS NULL"), postgresql_where=text("stopped_at IS NULL")),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_seconds: Mapped[int | None] = mapped_column(Integer)
+    estimate_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(8), nullable=False, server_default="TIMED")
+    corrected_seconds: Mapped[int | None] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(String(500))
+
+
 class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (
@@ -129,6 +155,21 @@ class Task(Base):
     user: Mapped[User] = relationship(back_populates="tasks")
     schedule_items: Mapped[list["ScheduleItem"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tracked_seconds: Mapped[int] = column_property(
+        select(func.coalesce(func.sum(func.coalesce(TaskTimeEntry.corrected_seconds, TaskTimeEntry.duration_seconds)), 0))
+        .where(TaskTimeEntry.task_id == id).correlate_except(TaskTimeEntry).scalar_subquery()
+    )
+    active_timer_id: Mapped[str | None] = column_property(
+        select(TaskTimeEntry.id).where(TaskTimeEntry.task_id == id, TaskTimeEntry.stopped_at.is_(None))
+        .correlate_except(TaskTimeEntry).scalar_subquery()
+    )
+    active_timer_started_at: Mapped[datetime | None] = column_property(
+        select(TaskTimeEntry.started_at).where(TaskTimeEntry.task_id == id, TaskTimeEntry.stopped_at.is_(None))
+        .correlate_except(TaskTimeEntry).scalar_subquery()
     )
 
 
