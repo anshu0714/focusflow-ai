@@ -1,0 +1,31 @@
+scenario,method,scheduled,unscheduled,minutes_scheduled,workload_minutes,available_capacity_minutes,workload_fraction,unscheduled_fraction,utilization,on_time,eligible_deadlines,deadline_satisfaction,validator_failed,violations,repeatable,expected_reasons,correct_reasons,unscheduled_reasons,median_runtime_ms
+normal,focusflow,3,0,135.0,135,1200,1.0,0.0,0.1125,0,0,,False,[],True,0,0,{},0.2662
+normal,fifo,3,0,135.0,135,1200,1.0,0.0,0.1125,0,0,,False,[],True,0,0,{},0.1614
+normal,edf,3,0,135.0,135,1200,1.0,0.0,0.1125,0,0,,False,[],True,0,0,{},0.1899
+overload,focusflow,2,2,240.0,360,240,0.6666666666666666,0.5,1.0,1,1,1.0,False,[],True,0,0,"{'extra': 'NO_AVAILABLE_SLOT', 'short': 'NO_AVAILABLE_SLOT'}",0.1402
+overload,fifo,2,2,210.0,360,240,0.5833333333333334,0.5,0.875,0,1,0.0,False,[],True,0,0,"{'urgent': 'DEADLINE_BEFORE_AVAILABLE_SLOT', 'extra': 'NO_AVAILABLE_SLOT'}",0.1246
+overload,edf,2,2,240.0,360,240,0.6666666666666666,0.5,1.0,1,1,1.0,False,[],True,0,0,"{'extra': 'NO_AVAILABLE_SLOT', 'short': 'NO_AVAILABLE_SLOT'}",0.186
+oversized,focusflow,1,1,90.0,331,1200,0.2719033232628399,0.5,0.075,0,0,,False,[],True,1,1,{'large': 'DURATION_EXCEEDS_DAILY_CAPACITY'},0.1808
+oversized,fifo,1,1,90.0,331,1200,0.2719033232628399,0.5,0.075,0,0,,False,[],True,1,1,{'large': 'DURATION_EXCEEDS_DAILY_CAPACITY'},0.1543
+oversized,edf,1,1,90.0,331,1200,0.2719033232628399,0.5,0.075,0,0,,False,[],True,1,1,{'large': 'DURATION_EXCEEDS_DAILY_CAPACITY'},0.1391
+impossible-deadline,focusflow,0,1,0,60,1200,0.0,1.0,0.0,0,1,0.0,False,[],True,1,1,{'early': 'DEADLINE_BEFORE_AVAILABLE_SLOT'},0.1522
+impossible-deadline,fifo,0,1,0,60,1200,0.0,1.0,0.0,0,1,0.0,False,[],True,1,1,{'early': 'DEADLINE_BEFORE_AVAILABLE_SLOT'},0.1156
+impossible-deadline,edf,0,1,0,60,1200,0.0,1.0,0.0,0,1,0.0,False,[],True,1,1,{'early': 'DEADLINE_BEFORE_AVAILABLE_SLOT'},0.1048
+overdue,focusflow,1,1,120.0,180,240,0.6666666666666666,0.5,0.5,0,1,0.0,False,[],True,0,0,{'today': 'DEADLINE_BEFORE_AVAILABLE_SLOT'},0.1561
+overdue,fifo,1,1,120.0,180,240,0.6666666666666666,0.5,0.5,0,1,0.0,False,[],True,0,0,{'today': 'DEADLINE_BEFORE_AVAILABLE_SLOT'},0.0776
+overdue,edf,1,1,120.0,180,240,0.6666666666666666,0.5,0.5,0,1,0.0,False,[],True,0,0,{'today': 'DEADLINE_BEFORE_AVAILABLE_SLOT'},0.0779
+priority-tie,focusflow,2,2,210.0,450,240,0.4666666666666667,0.5,0.875,0,0,,False,[],True,0,0,"{'medium-two': 'NO_AVAILABLE_SLOT', 'low-first': 'NO_AVAILABLE_SLOT'}",0.1123
+priority-tie,fifo,2,2,240.0,450,240,0.5333333333333333,0.5,1.0,0,0,,False,[],True,0,0,"{'high': 'NO_AVAILABLE_SLOT', 'medium-two': 'NO_AVAILABLE_SLOT'}",0.0953
+priority-tie,edf,2,2,240.0,450,240,0.5333333333333333,0.5,1.0,0,0,,False,[],True,0,0,"{'high': 'NO_AVAILABLE_SLOT', 'medium-two': 'NO_AVAILABLE_SLOT'}",0.1137
+no-weekday,focusflow,0,1,0,60,0,0.0,1.0,,0,0,,False,[],True,1,1,{'closed': 'NO_AVAILABLE_DAY'},0.0292
+no-weekday,fifo,0,1,0,60,0,0.0,1.0,,0,0,,False,[],True,1,1,{'closed': 'NO_AVAILABLE_DAY'},0.0181
+no-weekday,edf,0,1,0,60,0,0.0,1.0,,0,0,,False,[],True,1,1,{'closed': 'NO_AVAILABLE_DAY'},0.021
+local-offset,focusflow,1,0,60.0,60,1200,1.0,0.0,0.05,1,1,1.0,False,[],True,0,0,{},0.1344
+local-offset,fifo,1,0,60.0,60,1200,1.0,0.0,0.05,1,1,1.0,False,[],True,0,0,{},0.1296
+local-offset,edf,1,0,60.0,60,1200,1.0,0.0,0.05,1,1,1.0,False,[],True,0,0,{},0.1182
+dst-gap,focusflow,0,1,0,30,0,0.0,1.0,,0,0,,False,[],True,1,1,{'gap': 'NO_AVAILABLE_DAY'},0.0332
+dst-gap,fifo,0,1,0,30,0,0.0,1.0,,0,0,,False,[],True,1,1,{'gap': 'NO_AVAILABLE_DAY'},0.032
+dst-gap,edf,0,1,0,30,0,0.0,1.0,,0,0,,False,[],True,1,1,{'gap': 'NO_AVAILABLE_DAY'},0.0416
+break-boundary,focusflow,1,1,30.0,60,60,0.5,0.5,0.5,0,0,,False,[],True,1,1,{'second': 'NO_AVAILABLE_SLOT'},0.0921
+break-boundary,fifo,1,1,30.0,60,60,0.5,0.5,0.5,0,0,,False,[],True,1,1,{'second': 'NO_AVAILABLE_SLOT'},0.0904
+break-boundary,edf,1,1,30.0,60,60,0.5,0.5,0.5,0,0,,False,[],True,1,1,{'second': 'NO_AVAILABLE_SLOT'},0.0973

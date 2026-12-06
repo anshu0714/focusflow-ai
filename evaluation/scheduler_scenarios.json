@@ -1,0 +1,196 @@
+[
+  {
+    "id": "normal",
+    "tasks": [
+      [
+        "read",
+        45
+      ],
+      [
+        "draft",
+        60,
+        "HIGH"
+      ],
+      [
+        "review",
+        30
+      ],
+      [
+        "done",
+        60,
+        "HIGH",
+        null,
+        "COMPLETED"
+      ]
+    ]
+  },
+  {
+    "id": "overload",
+    "days": 1,
+    "tasks": [
+      [
+        "long",
+        180
+      ],
+      [
+        "urgent",
+        60,
+        "HIGH",
+        "2026-12-07T10:15:00Z"
+      ],
+      [
+        "extra",
+        90
+      ],
+      [
+        "short",
+        30
+      ]
+    ]
+  },
+  {
+    "id": "oversized",
+    "tasks": [
+      [
+        "large",
+        241
+      ],
+      [
+        "fits",
+        90
+      ]
+    ],
+    "reasons": {
+      "large": "DURATION_EXCEEDS_DAILY_CAPACITY"
+    }
+  },
+  {
+    "id": "impossible-deadline",
+    "tasks": [
+      [
+        "early",
+        60,
+        "HIGH",
+        "2026-12-07T09:30:00Z"
+      ]
+    ],
+    "reasons": {
+      "early": "DEADLINE_BEFORE_AVAILABLE_SLOT"
+    }
+  },
+  {
+    "id": "overdue",
+    "days": 1,
+    "tasks": [
+      [
+        "past",
+        120,
+        "LOW",
+        "2026-12-06T10:00:00Z"
+      ],
+      [
+        "today",
+        60,
+        "HIGH",
+        "2026-12-07T10:00:00Z"
+      ]
+    ]
+  },
+  {
+    "id": "priority-tie",
+    "days": 1,
+    "tasks": [
+      [
+        "low-first",
+        150,
+        "LOW"
+      ],
+      [
+        "high",
+        120,
+        "HIGH"
+      ],
+      [
+        "medium-one",
+        90
+      ],
+      [
+        "medium-two",
+        90
+      ]
+    ]
+  },
+  {
+    "id": "no-weekday",
+    "days": 1,
+    "weekdays": [
+      1
+    ],
+    "tasks": [
+      [
+        "closed",
+        60
+      ]
+    ],
+    "reasons": {
+      "closed": "NO_AVAILABLE_DAY"
+    }
+  },
+  {
+    "id": "local-offset",
+    "zone": "Asia/Kolkata",
+    "tasks": [
+      [
+        "local",
+        60,
+        "MEDIUM",
+        "2026-12-07T10:00:00+05:30"
+      ]
+    ]
+  },
+  {
+    "id": "dst-gap",
+    "start": "2026-03-08",
+    "days": 1,
+    "zone": "America/New_York",
+    "weekdays": [
+      6
+    ],
+    "hours": [
+      "02:30",
+      "04:00"
+    ],
+    "capacity": 60,
+    "tasks": [
+      [
+        "gap",
+        30
+      ]
+    ],
+    "reasons": {
+      "gap": "NO_AVAILABLE_DAY"
+    }
+  },
+  {
+    "id": "break-boundary",
+    "days": 1,
+    "hours": [
+      "09:00",
+      "10:00"
+    ],
+    "capacity": 60,
+    "tasks": [
+      [
+        "first",
+        30
+      ],
+      [
+        "second",
+        30
+      ]
+    ],
+    "reasons": {
+      "second": "NO_AVAILABLE_SLOT"
+    }
+  }
+]
