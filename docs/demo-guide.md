@@ -33,7 +33,7 @@ Open **AI Notes** and submit:
 
 - Open **Schedule**. Select weekdays within the range; set 09:00–17:00, 240-minute capacity, `Asia/Kolkata`; save.
 - Generate a seven-day proposal.
-- Expected: incomplete tasks become non-overlapping continuous blocks within hours/capacity with 15-minute breaks. Conflicts appear with unscheduled reasons; overdue work is labeled.
+- Expected: the scheduled task list and weekly timeline show the same non-overlapping blocks, within working hours and capacity with 15-minute breaks. Conflicts appear with unscheduled reasons, and overdue work is labeled.
 
 ### 4:15–5:10 — Modify and confirm
 

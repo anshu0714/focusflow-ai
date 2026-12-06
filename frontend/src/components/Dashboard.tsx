@@ -380,7 +380,6 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
           }} onSessionExpired={onSessionExpired} />
         </section>
         <section id="workspace-plan" hidden={view !== 'plan'} aria-labelledby="plan-title" className="workspace-panel">
-          <h1 id="plan-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Plan your week</h1>
           {planOpened && <PlanningPanel onSessionExpired={onSessionExpired} />}
         </section>
       </main>

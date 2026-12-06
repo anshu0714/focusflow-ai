@@ -196,6 +196,7 @@ export const api = {
       }),
   },
   planning: {
+    latestConfirmed: () => request<ConfirmedSchedule | null>('/api/planning/confirmed/latest', { cache: 'no-store' }),
     getPreferences: () => request<PlanningPreferences>('/api/planning/preferences'),
     savePreferences: (preferences: Omit<PlanningPreferences, 'created_at' | 'updated_at' | 'is_default'>) =>
       request<PlanningPreferences>('/api/planning/preferences', {

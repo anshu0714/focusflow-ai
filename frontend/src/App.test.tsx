@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { Task, TimeEntry } from './api'
+import type { ConfirmedSchedule, Task, TimeEntry } from './api'
 
 const user = { id: 'user-1', name: 'Anshu', email: 'anshu@example.com', created_at: '2026-11-26T00:00:00Z', updated_at: '2026-11-26T00:00:00Z' }
 const baseTask: Task = { id: 'task-1', title: 'Write project report', description: 'Draft Day 3', due_at: '2026-11-27T10:00:00Z', estimated_minutes: 60, priority: 'HIGH', status: 'TODO', source: 'MANUAL', created_at: '2026-11-26T00:00:00Z', updated_at: '2026-11-26T00:00:00Z' }
@@ -17,6 +17,7 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
   let authenticated = options.authenticated ?? false
   let tasks = [...(options.initialTasks ?? [])]
   let entries: TimeEntry[] = []
+  let savedSchedule: ConfirmedSchedule | null = null
   const calls: Array<{ path: string; method: string; init?: RequestInit }> = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost'); const method = init?.method ?? 'GET'
@@ -33,6 +34,7 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
       return json({ suggestions: [aiSuggestion], provider: 'mock' })
     }
     if (url.pathname === '/api/planning/preferences' && method === 'GET') return json(planningPreferences)
+    if (url.pathname === '/api/planning/confirmed/latest' && method === 'GET') return json(savedSchedule)
     if (url.pathname === '/api/planning/preferences' && method === 'PUT') return json({ ...planningPreferences, ...JSON.parse(String(init?.body)), is_default: false })
     if (url.pathname === '/api/planning/preview' && method === 'POST') {
       if (options.planningError) return json({ error: { message: 'Unable to generate this proposal.' } }, 422)
@@ -40,17 +42,18 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
     }
     if (url.pathname === '/api/planning/confirm' && method === 'POST') {
       const body = JSON.parse(String(init?.body))
-      return json({ id: 'schedule-1', start_date: body.start_date, end_date: body.end_date, status: 'CONFIRMED', created_at: '2026-11-29T00:00:00Z', timezone: 'UTC', items: body.slots.map((slot: object) => ({ ...slot, title: 'Scheduled report' })) }, 201)
+      savedSchedule = { id: 'schedule-1', start_date: body.start_date, end_date: body.end_date, status: 'CONFIRMED', created_at: '2026-11-29T00:00:00Z', timezone: 'UTC', items: body.slots.map((slot: object) => ({ ...slot, title: 'Scheduled report' })) }
+      return json(savedSchedule, 201)
     }
     if (url.pathname === '/api/tasks' && method === 'GET') {
       if (options.listError) return json({ error: { message: 'Unable to load tasks.' } }, 500)
       return json({ items: tasks, total: tasks.length, limit: 100, offset: 0 })
     }
     if (url.pathname === '/api/tasks' && method === 'POST') {
+      if (options.createError) return json({ error: { message: 'Could not create task.' } }, 500)
       const inputBody = JSON.parse(String(init?.body))
       const created = { ...baseTask, ...inputBody, id: `task-${tasks.length + 1}` }
       tasks = [created, ...tasks]; return json(created, 201)
-      if (options.createError) return json({ error: { message: 'Could not create task.' } }, 500)
     }
     const taskId = url.pathname.split('/').at(-1)!
     const history = /^\/api\/tasks\/([^/]+)\/time-entries(?:\/([^/]+))?$/.exec(url.pathname)
@@ -110,6 +113,10 @@ it('keeps time history read-only and adds or corrects entries in a dialog', asyn
   expect(within(history).queryByRole('spinbutton')).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Add time' }))
+  const addDialog = within(screen.getByRole('dialog', { name: 'Add missed time' }))
+  fireEvent.change(addDialog.getByLabelText('Minutes'), { target: { value: '2' } })
+  fireEvent.change(addDialog.getByLabelText('Note (optional)'), { target: { value: 'Forgot the timer' } })
+  fireEvent.click(addDialog.getByRole('button', { name: 'Save' }))
   const editEntry = await screen.findByRole('button', { name: 'Edit entry' })
   expect(screen.getByTitle('Forgot the timer')).toHaveTextContent('Note:Forgot the timer')
   fireEvent.click(editEntry)
@@ -120,10 +127,6 @@ it('keeps time history read-only and adds or corrects entries in a dialog', asyn
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(calls.some((call) => call.method === 'PATCH')).toBe(false)
   fireEvent.click(editEntry)
-  const addDialog = within(screen.getByRole('dialog', { name: 'Add missed time' }))
-  fireEvent.change(addDialog.getByLabelText('Minutes'), { target: { value: '2' } })
-  fireEvent.change(addDialog.getByLabelText('Note (optional)'), { target: { value: 'Forgot the timer' } })
-  fireEvent.click(addDialog.getByRole('button', { name: 'Save' }))
   expect(editDialog.getByLabelText('Minutes')).toHaveValue(2)
   fireEvent.change(editDialog.getByLabelText('Minutes'), { target: { value: '1' } })
   fireEvent.change(editDialog.getByLabelText('Seconds'), { target: { value: '30' } })
@@ -240,18 +243,18 @@ describe('dashboard tasks', () => {
 
     expect(screen.queryByRole('textbox', { name: 'Task title' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /new task/i }))
+    expect(screen.getByRole('dialog', { name: 'Create new task' })).toBeVisible()
     expect(screen.getByLabelText('Task title')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Read research paper' } })
     fireEvent.change(screen.getByLabelText('Estimated minutes'), { target: { value: '45' } })
-    expect(screen.getByRole('dialog', { name: 'Create new task' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
     expect(await screen.findByRole('heading', { name: 'Read research paper' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('dialog', { name: 'Edit task' })).toBeVisible()
     fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Review research paper' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByRole('heading', { name: 'Review research paper' })).toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Edit task' })).toBeVisible()
 
     fireEvent.change(screen.getByLabelText('Status for Review research paper'), { target: { value: 'COMPLETED' } })
     expect(await screen.findByText('Task status updated.')).toBeInTheDocument()
@@ -270,9 +273,6 @@ describe('dashboard tasks', () => {
     render(<App />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load tasks.')
   })
-})
-
-describe('AI task extraction', () => {
 
   it('keeps the draft on failure and restores focus when the dialog is cancelled', async () => {
     mockApi({ authenticated: true, createError: true })
@@ -386,7 +386,10 @@ describe('deterministic planning', () => {
     await screen.findByLabelText('Daily capacity')
     fireEvent.click(screen.getByRole('button', { name: 'Generate schedule' }))
     expect(await screen.findByRole('heading', { name: 'Weekly schedule preview' })).toBeInTheDocument()
-    expect(screen.getByText('Scheduled report')).toBeInTheDocument()
+    const list = within(screen.getByRole('region', { name: 'Scheduled tasks' }))
+    const timeline = within(screen.getByRole('region', { name: 'Calendar timeline' }))
+    expect(list.getByText('Scheduled report')).toBeInTheDocument()
+    expect(timeline.getByText('Scheduled report')).toBeInTheDocument()
     expect(screen.getByText('Long research task')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove proposed slot' }))
     expect(screen.queryByText('Scheduled report')).not.toBeInTheDocument()
@@ -394,17 +397,24 @@ describe('deterministic planning', () => {
     expect(screen.getByRole('button', { name: 'No slots to confirm' })).toBeDisabled()
   })
 
-  it('confirms only the reviewed proposal', async () => {
+  it('confirms only the reviewed proposal and restores its task times after reload', async () => {
     const { calls } = mockApi({ authenticated: true })
-    render(<App />)
+    const first = render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
     await screen.findByLabelText('Daily capacity')
     fireEvent.click(screen.getByRole('button', { name: 'Generate schedule' }))
-    await screen.findByText('Scheduled report')
+    await within(await screen.findByRole('region', { name: 'Scheduled tasks' })).findByText('Scheduled report')
     fireEvent.click(screen.getByRole('button', { name: 'Confirm and save schedule' }))
     expect(await screen.findByText('Schedule confirmed with 1 task.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Latest saved schedule' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Remove proposed slot' })).not.toBeInTheDocument()
     const confirm = calls.find((call) => call.path === '/api/planning/confirm')
     expect(JSON.parse(String(confirm?.init?.body)).slots).toHaveLength(1)
+    first.unmount()
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
+    expect(await screen.findByRole('heading', { name: 'Saved schedule calendar' })).toBeVisible()
+    expect(within(screen.getByRole('region', { name: 'Scheduled tasks' })).getByText('Scheduled report')).toBeVisible()
   })
 
   it('shows planning API failures without affecting task tools', async () => {
