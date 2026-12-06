@@ -1,5 +1,29 @@
 # FocusFlow AI — MCA Viva Questions and Answers
 
+## Five written practice answers
+
+The portal supplies the actual questions. Adapt these answers to the wording shown there and use the measured results where relevant.
+
+### 1. What problem did you investigate, and what did the project contribute?
+
+Student notes often mix several actions with incomplete information about deadlines and effort. I built FocusFlow to convert notes into editable task suggestions and to schedule accepted tasks under explicit constraints. I then measured how accurately the model preserved the intended actions and scheduling fields, and compared three ordering policies under the same placement rules. This let me assess AI extraction and scheduling separately. The project’s contribution is a working prototype and a reproducible comparison of where each stage succeeds or fails.
+
+### 2. What did the AI experiment show, and why is user review necessary?
+
+I ran 28 synthetic notes through the local Qwen2.5 3B model. All responses matched the schema and contained the expected number of suggestions. Manual review matched 37 of 39 intended actions, but the model omitted all four explicit deadlines. A missing date is valid in the schema, so a format check cannot catch that omission by itself. The review interface lets the student repair the deadline, correct the duration or priority, or reject the suggestion before saving it. The experiment measured extraction errors. It did not measure how often students catch them.
+
+### 3. How did you make the scheduling comparison fair?
+
+FocusFlow, FIFO, and earliest-deadline-first used the same tasks, availability, capacity, breaks, and placement rules. I changed only how tasks were ordered. All 30 proposals passed validation and repeated identically. FocusFlow and earliest-deadline-first each placed two of four eligible dated tasks on time, compared with one for FIFO. Earliest-deadline-first placed 915 minutes of work, 30 more than FocusFlow. The ten scenarios illustrate ordering trade-offs under controlled inputs. They are too small to rank the methods for everyday student workloads.
+
+### 4. How do you protect task and schedule data?
+
+The server identifies the current user from an authenticated session and scopes task and schedule queries to that user. It checks a session-bound CSRF token for authenticated writes. Model output enters the interface as a temporary suggestion. Only explicit acceptance sends a task-creation request. The preview token binds the proposed slots to the user, and confirmation reloads the current tasks and preferences and rechecks the selected slots before saving a schedule.
+
+### 5. What would you improve, and how would you evaluate it?
+
+My first improvement would be to extract explicit timestamps using deterministic parsing alongside the language model. I would test whether the timestamp is attached to the right action, whether explicit deadlines are recovered, and how often the system incorrectly assigns a deadline to an ambiguous note. I would compare both approaches on the same fixtures, then repeat the evaluation on a larger held-out set with independent reviewers. The current study used one local model, 28 synthetic notes, ten scheduling scenarios, and one manual reviewer.
+
 ## 1. Why a modular monolith rather than microservices?
 
 One developer, a short deadline, and modest scale favor one deployable FastAPI service. Modules still separate HTTP, authentication, AI, scheduling, and persistence without adding distributed failure modes.

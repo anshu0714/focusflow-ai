@@ -16,17 +16,17 @@ See `docs/submission-overview.md` for an evaluator-oriented explanation and `doc
 
 ## Clean local setup on Windows
 
-These commands do not reset an existing database.
+Run these commands from the root of your local FocusFlow clone. Open the frontend terminal at the clone root as well.
 
 ### Backend
 
 ```powershell
-cd "D:\ANSHU WORK\College\Amity MCA\Sem 3\focusflow-ai\backend"
+Set-Location backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
@@ -40,7 +40,7 @@ The default database is `backend/focusflow.db`. Alembic owns schema changes; do 
 Open a second PowerShell terminal:
 
 ```powershell
-cd "D:\ANSHU WORK\College\Amity MCA\Sem 3\focusflow-ai\frontend"
+Set-Location frontend
 npm ci
 npm run dev
 ```
