@@ -216,6 +216,8 @@ describe('deterministic planning', () => {
     expect(await screen.findByText('Planning preferences saved.')).toBeInTheDocument()
     const save = calls.find((call) => call.path === '/api/planning/preferences' && call.method === 'PUT')
     expect(JSON.parse(String(save?.init?.body)).daily_capacity_minutes).toBe(300)
+    expect((save?.init?.headers as Headers).get('X-CSRF-Token')).toBe('test-csrf')
+    expect(save?.init?.credentials).toBe('include')
   })
 
   it('generates scheduled and unscheduled sections and removes a slot', async () => {

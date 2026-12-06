@@ -117,7 +117,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body) headers.set('Content-Type', 'application/json')
   const method = (init.method ?? 'GET').toUpperCase()
-  if (['POST', 'PATCH', 'DELETE'].includes(method)) {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     const csrfToken = readCookie(CSRF_COOKIE_NAME)
     if (csrfToken) headers.set('X-CSRF-Token', csrfToken)
   }
