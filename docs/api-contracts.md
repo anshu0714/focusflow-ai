@@ -119,6 +119,15 @@ Example preview excerpt:
 }
 ```
 
+## Pilot
+
+- `GET /api/pilot` returns the current account's `participant`, `training`, `workload`, and `testing` (nullable until frozen).
+- `POST /api/pilot/training` accepts a 1–32 character alphanumeric pseudonym with optional hyphens or underscores. It freezes up to 1,000 recent eligible observations.
+- `POST /api/pilot/workload` accepts `{ start_date, end_date, task_ids }`. It freezes an inclusive 1–31 day horizon, current planning preferences, and up to 100 owned To do tasks with no time entries. The server supplies the planning timestamp.
+- `POST /api/pilot/testing` freezes outcomes after every planned task has a matching positive, completed timer-only observation and the first timer estimate matches the plan.
+
+All writes require CSRF. POST retries return the saved state once the artifact exists. The JSON artifacts are compatible with the offline replay and omit names, task titles, descriptions, and notes.
+
 ## Future contracts (not implemented)
 
 The remaining dashboard summary contract is optional later work; the current dashboard derives its values from owned task data.

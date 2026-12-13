@@ -27,16 +27,28 @@ Local demo: start and stop a timer, then open **Time history** to review the ses
 
 ## Week 3 — Duration prediction and uncertainty
 
+Offline predictor and evaluation implemented. See [duration pilot commands](../evaluation/README.md#duration-pilot-week-3). Real-world evaluation requires two dated snapshots. Live scheduling continues to use the original estimate while evidence is collected.
+
 - Evaluate the original estimate against a simple historical estimate-to-actual correction. Test a lightweight regression only if enough outcomes are available.
 - Use the original estimate during cold start. Compare fixed and history-based buffers using held-out observations. Report empirical coverage and buffer size before enabling calibrated claims.
 - Split chronologically, use only outcomes available at prediction time, and keep participants grouped when evaluating new-user generalization.
 
 ## Week 4 — Constraint optimization
 
+Implemented as an offline comparison with the production greedy baseline. See [Week 4 comparison commands](../evaluation/README.md#greedy-vs-cp-sat-week-4). Live preview and confirmation continue to use greedy while the comparison is evaluated.
+
+The first local run used OR-Tools 9.15.6755. Across 11 synthetic workloads per duration profile, the greedy and CP-SAT on-time placement counts were 3 vs 5 (original), 2 vs 3 (predicted), and 1 vs 1 (buffered), out of 7 eligible deadline tasks per profile. All 66 proposals passed validation and all 33 CP-SAT runs reached OPTIMAL without fallback. Week 5–6 will evaluate realized outcomes by replaying actual durations.
+
 - Compare greedy placement with a time-limited local OR-Tools CP-SAT solver under the same availability, capacity, breaks, deadline rules, and duration inputs.
 - Compare both solvers with original, predicted point, and buffered durations to isolate effects. Keep the validator and explicit confirmation. Report timeout/fallback status.
 
 ## Weeks 5–6 — Evaluation and write-up
+
+The dashboard now includes a **Pilot** workspace that freezes and downloads training, workload, and testing artifacts in sequence. See [the UI collection steps](../evaluation/README.md#collect-and-export-from-focusflow).
+
+Implemented and tested the [actual-duration replay](../evaluation/README.md#actual-duration-replay-weeks-56). The simulation feeds recorded effort into already-generated plans and tracks cascading delays, deferred tasks, deadline misses, and overruns. Plans are validated before replay.
+
+The local database check found zero eligible timer-only outcomes, so real-pilot results are pending. In the reproducible synthetic demo, both workloads had five eligible deadlines combined. Greedy finished 1/5 on time and CP-SAT finished 2/5 on time under each of the four duration profiles. Each solver deferred one task and ran ten minutes over the work budget. For the same five fictional tasks, point MAE was 23 minutes for both original and predicted estimates. Fixed buffer coverage was 2/5 and adaptive coverage was 3/5. These figures verify replay behavior on the fixture. The real comparison needs a consented training snapshot, a pre-work workload manifest, and a later measured holdout snapshot.
 
 - Report duration MAE and bias, empirical coverage and buffer size, simulated deadline completion across all eligible dated tasks, unscheduled workload, violations, and solver runtime.
 - Compare paired workloads and check sensitivity to corrected or manual entries. Use synthetic scenarios for solver stress tests and clearly label pilot evidence. Do not infer real-world productivity gains from replay.

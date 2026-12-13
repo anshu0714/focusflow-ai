@@ -152,6 +152,17 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  pilot: {
+    get: () => request<PilotState>('/api/pilot', { cache: 'no-store' }),
+    training: (participant: string) => request<PilotState>('/api/pilot/training', {
+      method: 'POST', body: JSON.stringify({ participant }),
+    }),
+    workload: (start_date: string, end_date: string, task_ids: string[]) =>
+      request<PilotState>('/api/pilot/workload', {
+        method: 'POST', body: JSON.stringify({ start_date, end_date, task_ids }),
+      }),
+    testing: () => request<PilotState>('/api/pilot/testing', { method: 'POST' }),
+  },
   auth: {
     me: () => request<User>('/api/auth/me'),
     login: (email: string, password: string) =>
@@ -219,4 +230,13 @@ export const api = {
         }),
       }),
   },
+}
+
+type PilotSnapshot = { captured_at: string; rows: unknown[] }
+
+export type PilotState = {
+  participant: string | null
+  training: PilotSnapshot | null
+  workload: { workloads: Array<{ tasks: Array<{ task: string; estimated_minutes: number }>; start_date: string; end_date: string }> } | null
+  testing: PilotSnapshot | null
 }

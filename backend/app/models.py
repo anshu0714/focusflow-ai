@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, time
 from enum import Enum
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Time, UniqueConstraint, func, select, text
+from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Time, UniqueConstraint, func, select, text
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.database import Base
@@ -82,6 +82,16 @@ class TaskStatus(str, Enum):
 class TaskSource(str, Enum):
     MANUAL = "MANUAL"
     AI_SUGGESTION = "AI_SUGGESTION"
+
+
+class PilotRun(Base):
+    __tablename__ = "pilot_runs"
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    participant: Mapped[str] = mapped_column(String(32), nullable=False)
+    training: Mapped[dict] = mapped_column(JSON, nullable=False)
+    workload: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    testing: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
 
 class TaskTimeEntry(Base):

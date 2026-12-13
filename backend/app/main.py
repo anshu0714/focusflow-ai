@@ -10,6 +10,7 @@ from app.routers.auth import router as auth_router
 from app.routers.ai import router as ai_router
 from app.routers.tasks import router as tasks_router
 from app.routers.planning import router as planning_router
+from app.routers.pilot import router as pilot_router
 
 app = FastAPI(title=settings.app_name)
 app.add_middleware(
@@ -25,6 +26,7 @@ app.include_router(auth_router)
 app.include_router(tasks_router)
 app.include_router(ai_router)
 app.include_router(planning_router)
+app.include_router(pilot_router)
 
 
 @app.get("/api/health", tags=["health"])

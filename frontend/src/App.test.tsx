@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { ConfirmedSchedule, Task, TimeEntry } from './api'
+import type { ConfirmedSchedule, PilotState, Task, TimeEntry } from './api'
 
 const user = { id: 'user-1', name: 'Anshu', email: 'anshu@example.com', created_at: '2026-11-26T00:00:00Z', updated_at: '2026-11-26T00:00:00Z' }
 const baseTask: Task = { id: 'task-1', title: 'Write project report', description: 'Draft Day 3', due_at: '2026-11-27T10:00:00Z', estimated_minutes: 60, priority: 'HIGH', status: 'TODO', source: 'MANUAL', created_at: '2026-11-26T00:00:00Z', updated_at: '2026-11-26T00:00:00Z' }
@@ -18,6 +18,7 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
   let tasks = [...(options.initialTasks ?? [])]
   let entries: TimeEntry[] = []
   let savedSchedule: ConfirmedSchedule | null = null
+  let pilot: PilotState = { participant: null, training: null, workload: null, testing: null }
   const calls: Array<{ path: string; method: string; init?: RequestInit }> = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost'); const method = init?.method ?? 'GET'
@@ -34,6 +35,22 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
       return json({ suggestions: [aiSuggestion], provider: 'mock' })
     }
     if (url.pathname === '/api/planning/preferences' && method === 'GET') return json(planningPreferences)
+    if (url.pathname === '/api/pilot') return json(pilot)
+    if (url.pathname === '/api/pilot/training') {
+      const { participant } = JSON.parse(String(init?.body))
+      pilot = { ...pilot, participant, training: { captured_at: user.created_at, rows: [{}] } }
+      return json(pilot)
+    }
+    if (url.pathname === '/api/pilot/workload') {
+      const { start_date, end_date, task_ids } = JSON.parse(String(init?.body))
+      pilot = { ...pilot, workload: { workloads: [{ start_date, end_date, tasks: task_ids.map((task: string) =>
+        ({ task, estimated_minutes: 60 })) }] } }
+      return json(pilot)
+    }
+    if (url.pathname === '/api/pilot/testing') {
+      pilot = { ...pilot, testing: { captured_at: user.created_at, rows: [{}] } }
+      return json(pilot)
+    }
     if (url.pathname === '/api/planning/confirmed/latest' && method === 'GET') return json(savedSchedule)
     if (url.pathname === '/api/planning/preferences' && method === 'PUT') return json({ ...planningPreferences, ...JSON.parse(String(init?.body)), is_default: false })
     if (url.pathname === '/api/planning/preview' && method === 'POST') {
@@ -104,6 +121,31 @@ function mockApi(options: { authenticated?: boolean; initialTasks?: Task[]; list
 
 beforeEach(() => { document.cookie = 'focusflow_csrf=test-csrf; path=/' })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+it('freezes pilot artifacts in order and can download them after reopening Pilot', async () => {
+  const { calls } = mockApi({ authenticated: true, initialTasks: [baseTask] })
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = vi.fn(() => 'blob:pilot')
+    static revokeObjectURL = vi.fn()
+  })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Pilot' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Freeze training' }))
+  fireEvent.change(await screen.findByLabelText('Pilot start date'), { target: { value: '2030-01-01' } })
+  fireEvent.change(screen.getByLabelText('Pilot end date'), { target: { value: '2030-01-01' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Write project report/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save workload plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Freeze testing' }))
+  await screen.findByRole('button', { name: 'Download testing.json' })
+  fireEvent.click(screen.getByRole('button', { name: 'Tasks' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pilot' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Download testing.json' }))
+  expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('testing.json')
+  expect(JSON.parse(String(calls.find(({ path }) => path === '/api/pilot/workload')?.init?.body))).toEqual({
+    start_date: '2030-01-01', end_date: '2030-01-01', task_ids: [baseTask.id],
+  })
+})
 
 it('keeps time history read-only and adds or corrects entries in a dialog', async () => {
   const { calls } = mockApi({ authenticated: true, initialTasks: [baseTask] })

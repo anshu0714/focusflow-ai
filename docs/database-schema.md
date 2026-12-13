@@ -70,6 +70,10 @@ Feedback adds `source` (existing entries default to TIMED), nullable `corrected_
 
 Each row stores a session UUID, task and user foreign keys, server UTC start and optional stop, recorded whole seconds, and an estimate snapshot taken at start. A partial unique index permits one open entry per user. Closed entries require an ordered stop and nonnegative duration. Task or user deletion cascades to its entries.
 
+## `pilot_runs`
+
+One row per account keyed by `user_id` with cascading account deletion. Stores the pseudonym and frozen JSON training snapshot, workload manifest, and testing snapshot. Workload and testing start null. Saved artifacts are independent of later changes or deletions to their source tasks.
+
 ## Future schema (not implemented)
 
 The following entities remain design notes for later MVP days and do not exist in the current migration history.

@@ -40,3 +40,6 @@ temp/
 .coverage
 htmlcov/
 *.tsbuildinfo
+
+# Local Word report drafts and submissions
+/output/*.docx

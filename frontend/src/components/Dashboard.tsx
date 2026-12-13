@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api, type Task, type TaskInput, type TaskPriority, type TaskStatus, type User } from '../api'
 import AIExtractor from './AIExtractor'
 import PlanningPanel from './PlanningPanel'
+import PilotPanel from './PilotPanel'
 import TaskTimer from './TaskTimer'
 import { formatDuration } from '../duration'
 
@@ -12,6 +13,7 @@ const workspaces = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'notes', label: 'AI Notes' },
   { id: 'plan', label: 'Schedule' },
+  { id: 'pilot', label: 'Pilot' },
 ] as const
 type Workspace = (typeof workspaces)[number]['id']
 const filters = ['All tasks', 'Due today', 'Overdue', 'Completed'] as const
@@ -20,6 +22,7 @@ const iconPaths = {
   tasks: 'M9 11l3 3 5-6M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2Z',
   notes: 'M8 3h7l5 5v13H4V3h4Zm6 0v6h6M8 13h8m-8 4h8',
   plan: 'M8 3v4m8-4v4M4 10h16M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2Z',
+  pilot: 'M9 3h6m-5 0v7l-5 8a2 2 0 002 3h10a2 2 0 002-3l-5-8V3M8 14h8',
   play: 'm8 5 12 7-12 7V5Z',
   done: 'm5 12 5 5 9-10',
   clock: 'M12 8v5l3 2m6-3a9 9 0 11-18 0 9 9 0 0118 0Z',
@@ -205,7 +208,7 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
             <span className="hidden min-w-0 flex-1 truncate text-sm font-medium text-slate-200 lg:inline" title={user.name}>{user.name}</span>
             <button type="button" onClick={() => void onLogout()} className="rounded-md px-2 py-1.5 text-xs text-slate-300 hover:bg-slate-800 lg:w-full lg:text-left">Log out</button>
           </div>
-          <nav aria-label="Workspace" className="order-last flex w-full gap-1 lg:order-none lg:flex-col lg:gap-1.5">
+          <nav aria-label="Workspace" className="order-last grid w-full grid-cols-2 gap-1 sm:flex lg:order-none lg:flex-col lg:gap-1.5">
             {workspaces.map(({ id, label }) => (
               <button key={id} type="button" aria-current={view === id ? 'page' : undefined} aria-controls={`workspace-${id}`}
                 onClick={() => {
@@ -381,6 +384,9 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
         </section>
         <section id="workspace-plan" hidden={view !== 'plan'} aria-labelledby="plan-title" className="workspace-panel">
           {planOpened && <PlanningPanel onSessionExpired={onSessionExpired} />}
+        </section>
+        <section id="workspace-pilot" hidden={view !== 'pilot'} aria-labelledby="pilot-title" className="workspace-panel">
+          {view === 'pilot' && <PilotPanel tasks={tasks} onSessionExpired={onSessionExpired} />}
         </section>
       </main>
     </div>

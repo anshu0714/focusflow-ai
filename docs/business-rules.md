@@ -47,6 +47,11 @@
 - Notes and raw provider responses are processed transiently and are not stored by FocusFlow. A remotely configured Ollama endpoint can still receive note content, so users must trust the configured host.
 - The MVP limiter is held in process memory. It resets on restart and applies independently per backend worker; this is suitable only for the single-process local demonstration.
 
+## Pilot
+
+- Freeze training, then save the workload before starting any selected task, then freeze testing after all planned tasks have completed. A pilot uses only the signed-in account's data.
+- Each artifact is immutable after its first successful save. Pilot capture does not create or confirm an application schedule.
+
 ## Scheduling
 
 - The scheduler uses authenticated-user tasks and current validated planning preferences. Completed tasks are always excluded; TODO and IN_PROGRESS tasks use their full current estimate.

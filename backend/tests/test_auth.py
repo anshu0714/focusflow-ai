@@ -40,6 +40,7 @@ def test_initial_migration_creates_expected_schema(
         "planning_preferences",
         "schedules",
         "schedule_items",
+        "pilot_runs",
         "task_time_entries",
         "alembic_version",
     }.issubset(
@@ -47,7 +48,7 @@ def test_initial_migration_creates_expected_schema(
     )
     assert inspector.get_foreign_keys("auth_sessions")[0]["options"]["ondelete"] == "CASCADE"
     with test_session_factory() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "20261206_0004"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "20261213_0005"
 
 
 def test_registration_normalizes_email_and_stores_hashed_secrets(
