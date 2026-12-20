@@ -31,6 +31,7 @@ export default function AIExtractor({ onTaskSaved, onSessionExpired }: Props) {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [extracted, setExtracted] = useState(false)
+  const [usedFallback, setUsedFallback] = useState(false)
   const [error, setError] = useState('')
   const operation = useRef(false)
   const noteId = useId()
@@ -53,11 +54,13 @@ export default function AIExtractor({ onTaskSaved, onSessionExpired }: Props) {
     if (note.length > 5000) return setError('Notes must be 5,000 characters or fewer.')
     operation.current = true
     setLoading(true)
+    setUsedFallback(false)
     try {
       const result = await api.ai.extractTasks(note.trim())
       setSuggestions(result.suggestions.map((item) => ({ ...item, decision: 'pending', selected: false })))
       setEditing(null)
       setExtracted(true)
+      setUsedFallback(result.provider === 'groq')
     } catch (caught) {
       handleError(caught, 'AI extraction is unavailable. You can still add tasks manually.')
     } finally {
@@ -133,6 +136,7 @@ export default function AIExtractor({ onTaskSaved, onSessionExpired }: Props) {
         </div>
       </form>
       {error && <p role="alert" className="rounded-xl border border-red-800 bg-red-950/60 p-3 text-sm text-red-200">{error}</p>}
+      {usedFallback && <p role="status" className="text-sm text-slate-400">AI Notes used the backup provider successfully.</p>}
       {loading && <p role="status" className="sr-only">Extracting task suggestions.</p>}
       {extracted && !suggestions.length && <p role="status" className="focus-surface rounded-xl p-4 text-sm text-slate-400">No tasks found. Try adding more detail to your note.</p>}
       {suggestions.length > 0 && (

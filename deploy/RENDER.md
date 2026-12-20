@@ -10,3 +10,6 @@ The Docker web service serves the React build and FastAPI on one HTTPS origin. N
 6. Sign in, create a task, start/stop its timer, try AI Notes with fictional text, review and accept suggestions, generate a schedule, and check the Pilot workspace. After a restart, verify your account and data persist. Cold starts may take about one minute. Free plans have quotas and no guaranteed availability.
 
 The hosted Gemini provider sends notes to Google; use fictional or non-sensitive review notes. If AI quota is exhausted, manual task entry remains available. Keep the API key exclusively in Render's environment settings. The hosted demo uses a fresh database; local data is never copied automatically.
+
+## Optional Groq fallback
+Create an API key in a Groq free-tier account (https://console.groq.com/keys) and add FOCUSFLOW_GROQ_API_KEY as a secret in Render Environment. The default Groq model is openai/gpt-oss-20b; override using FOCUSFLOW_GROQ_MODEL if needed. Keep billing disabled. Notes may be sent to Groq if Gemini fails. Gemini retries once for connection/timeout/5xx errors, while quota or configuration errors skip straight to the fallback. The existing daily request budget also applies to actual attempts separately per provider. No key is required for deployments using Gemini alone.

@@ -141,3 +141,5 @@ The dashboard derives data from owned tasks; it is not a separate source of trut
 Hosted AI extraction may use the Gemini provider via server-side configuration. The request, validated suggestion response, approval flow and error codes are unchanged.
 
 Basic validation: obvious junk AI notes and task titles are rejected with 422 before provider calls or persistence; valid non-actionable notes may return zero suggestions. Cloud Gemini requests additionally share a configurable per-process rolling daily budget. Planning preview accepts up to 100 unfinished tasks. Required task fields cannot be explicitly nulled on PATCH.
+
+Cloud AI recovery: one bounded retry for transient Gemini failures, then at most one Groq attempt when configured. Quota and other non-transient failures skip retry. The response provider field identifies the provider that actually returned validated suggestions. An overall logical request cap and per-provider attempt caps apply.

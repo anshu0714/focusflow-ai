@@ -13,6 +13,7 @@ class ExtractionRateLimiter:
         self.window_seconds = window_seconds
         self.daily_requests = daily_requests
         self._daily: deque[float] = deque()
+        self._provider_attempts: dict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
         self._attempts: dict[str, deque[float]] = defaultdict(deque)
 
@@ -35,6 +36,20 @@ class ExtractionRateLimiter:
             attempts.append(now)
             if self.daily_requests is not None:
                 self._daily.append(now)
+            return True
+
+    def allow_provider_attempt(self, provider: str) -> bool:
+        """Count actual hosted API calls, including retries, per provider."""
+        if self.daily_requests is None or provider not in {"gemini", "groq"}:
+            return True
+        with self._lock:
+            now = monotonic()
+            attempts = self._provider_attempts[provider]
+            while attempts and attempts[0] <= now - 86400:
+                attempts.popleft()
+            if len(attempts) >= self.daily_requests:
+                return False
+            attempts.append(now)
             return True
 
 

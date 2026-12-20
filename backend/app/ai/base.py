@@ -19,6 +19,10 @@ class AIProviderUnavailable(AIProviderError):
     pass
 
 
+class AIProviderTransient(AIProviderUnavailable):
+    """Temporary upstream or connection failure eligible for one retry."""
+
+
 class AIProviderTimeout(AIProviderError):
     pass
 

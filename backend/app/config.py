@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     ai_rate_limit_window_seconds: int = Field(default=60, ge=10, le=3_600)
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "openai/gpt-oss-20b"
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:3b"
     registration_enabled: bool = True

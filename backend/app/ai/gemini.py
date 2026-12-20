@@ -3,7 +3,7 @@ import logging
 
 import httpx
 
-from app.ai.base import AIProviderFailure, AIProviderInvalidResponse, AIProviderTimeout, AIProviderUnavailable
+from app.ai.base import AIProviderFailure, AIProviderInvalidResponse, AIProviderTimeout, AIProviderTransient, AIProviderUnavailable
 from app.ai.ollama import SYSTEM_PROMPT
 from app.schemas import AIProviderOutput
 
@@ -41,10 +41,12 @@ class GeminiProvider:
             raise AIProviderTimeout from exc
         except httpx.HTTPStatusError as exc:
             logger.warning("Gemini request failed: HTTP %s", exc.response.status_code)
+            if exc.response.status_code == 408 or 500 <= exc.response.status_code < 600:
+                raise AIProviderTransient from exc
             raise AIProviderUnavailable from exc
         except httpx.ConnectError as exc:
             logger.warning("Gemini connection failed")
-            raise AIProviderUnavailable from exc
+            raise AIProviderTransient from exc
         except httpx.HTTPError as exc:
             raise AIProviderFailure from exc
         try:
