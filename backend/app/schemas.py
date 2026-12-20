@@ -1,11 +1,14 @@
 """Validated request and response schemas."""
 
 from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
 import re
 import unicodedata
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import cmudict
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -30,10 +33,29 @@ def validate_text(value: str, label: str, *, multiline: bool = False) -> str:
     return stripped
 
 
+@lru_cache(maxsize=1)
+def english_words() -> frozenset[str]:
+    """Local lexicon, loaded once; no network or inference needed."""
+    return frozenset(cmudict.words())
+
+
+def has_english_context(note: str) -> bool:
+    letters = [char for char in note if char.isalpha()]
+    ascii_letters = sum(char.isascii() for char in letters)
+    # English lexical checking should not reject primarily non-Latin notes.
+    if ascii_letters * 5 < len(letters) * 4:
+        return True
+    words = re.findall(r"[a-z]{3,}", note.lower())
+    if not words:
+        return False
+    recognized = sum(word in english_words() for word in words)
+    return recognized >= 1 and recognized * 4 >= len(words)
+
+
 def validate_note(value: str) -> str:
     note = validate_text(value, "Note", multiline=True)
     words = re.findall(r"[^\W\d_]+", note.casefold())
-    if (sum(char.isalpha() for char in note) < 4 or
+    if (not has_english_context(note) or sum(char.isalpha() for char in note) < 4 or
             (len(words) >= 3 and len(set(words)) == 1) or
             note.casefold().strip(".!? ") in {"hello", "hi", "hey", "test", "testing", "nothing", "n/a", "lorem ipsum"} or
             (len(words) == 1 and len(words[0]) >= 8 and words[0].isascii() and not set(words[0]) & set("aeiouy"))):

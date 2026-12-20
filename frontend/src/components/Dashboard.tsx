@@ -187,6 +187,10 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
   } else if (sort === 'due') {
     visibleTasks.sort((a, b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity))
   }
+  // Stable partition preserves the selected sort within each completion group.
+  if (filter === 'All tasks') {
+    visibleTasks.sort((a, b) => Number(a.status === 'COMPLETED') - Number(b.status === 'COMPLETED'))
+  }
   const metrics = [
     { label: 'Due today', value: summary.today, icon: 'plan', tone: 'bg-sky-400/10 text-sky-300' },
     { label: 'In progress', value: summary.inProgress, icon: 'play', tone: 'bg-teal-400/10 text-teal-300' },

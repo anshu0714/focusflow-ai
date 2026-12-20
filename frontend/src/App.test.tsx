@@ -310,6 +310,20 @@ describe('dashboard tasks', () => {
     expect(mutation?.init?.credentials).toBe('include')
   })
 
+  it('moves a newly completed task below unfinished tasks and restores it when reopened', async () => {
+    mockApi({ authenticated: true, initialTasks: [baseTask, { ...baseTask, id: 'task-2', title: 'Read research paper', priority: 'LOW' }] })
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Write project report' })
+    const titles = () => screen.getAllByRole('article').map((row) => within(row).getByRole('heading').textContent)
+    expect(titles()).toEqual(['Write project report', 'Read research paper'])
+    fireEvent.click(screen.getByLabelText('Complete Write project report'))
+    await waitFor(() => expect(titles()).toEqual(['Read research paper', 'Write project report']))
+    fireEvent.change(screen.getByLabelText('Sort tasks'), { target: { value: 'priority' } })
+    expect(titles()).toEqual(['Read research paper', 'Write project report'])
+    fireEvent.click(screen.getByLabelText('Complete Write project report'))
+    await waitFor(() => expect(titles()).toEqual(['Write project report', 'Read research paper']))
+  })
+
   it('renders API errors', async () => {
     mockApi({ authenticated: true, listError: true })
     render(<App />)
@@ -335,12 +349,12 @@ describe('dashboard tasks', () => {
 })
 
 describe('AI task extraction', () => {
-  it('rejects keyboard mashing without requesting extraction', async () => {
+  it.each(['asdfghjkl', 'hkatioreatu ao;tqw;otnv;wnt;qtio4nti4tyib4yit34ty'])('rejects keyboard mashing without requesting extraction: %s', async (note) => {
     const { calls } = mockApi({ authenticated: true })
     render(<App />)
     await screen.findByText('No tasks yet')
     fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
-    fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'asdfghjkl' } })
+    fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: note } })
     fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a meaningful note')
     expect(calls.filter((call) => call.path === '/api/ai/extract-tasks')).toHaveLength(0)

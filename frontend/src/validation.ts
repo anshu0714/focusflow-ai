@@ -9,7 +9,9 @@ export function meaningfulText(value: string): boolean {
 export function meaningfulNote(value: string): boolean {
   const note = value.trim().toLowerCase()
   const words = note.match(/\p{L}+/gu) ?? []
+  const denseMash = /(?:[a-z]+\d+){3,}[a-z]+/.test(note) && (note.match(/[;|]/g) ?? []).length >= 2
   return meaningfulText(note)
+    && !denseMash
     && words.join('').length >= 4
     && !(words.length >= 3 && new Set(words).size === 1)
     && !['hello', 'hi', 'hey', 'test', 'testing', 'nothing', 'n/a', 'lorem ipsum'].includes(note.replace(/[.!? ]+$/, ''))

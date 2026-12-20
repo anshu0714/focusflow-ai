@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.ai.base import AIProviderInvalidResponse, AIProviderTimeout, AIProviderUnavailable
-from app.ai.factory import get_ai_provider
+from app.ai.factory import get_ai_provider, get_fallback_provider
 from app.ai.rate_limit import ExtractionRateLimiter, get_extraction_rate_limiter
 from app.config import settings
 from app.main import app
@@ -223,3 +223,33 @@ def test_no_actionable_tasks_can_return_empty(client, mock_provider):
     response = extract(client, "The weather is sunny today.")
     assert response.status_code == 200
     assert response.json()["suggestions"] == []
+
+
+@pytest.mark.parametrize("note", [
+    "hkatioreatu ao;tqw;otnv;wnt;qtio4nti4tyib4yit34ty",
+    "fkbjzxqpo vnmqztwr xjfjqvlp",
+    "rtyuiop 3tg5yh8uj 9ik0ol",
+])
+def test_random_letter_and_digit_notes_never_reach_either_provider(client, mock_provider, note):
+    mock_provider.name = "gemini"
+    fallback = MockProvider()
+    fallback.name = "groq"
+    app.dependency_overrides[get_fallback_provider] = lambda: fallback
+    try:
+        register(client)
+        assert extract(client, note).status_code == 422
+        assert mock_provider.notes == fallback.notes == []
+    finally:
+        app.dependency_overrides.pop(get_fallback_provider, None)
+
+
+@pytest.mark.parametrize("note", [
+    "Prepare a presentation on machine learning, spend 45 minutes reviewing research papers, and revise Python fundamentals for 30 minutes.",
+    "Implement OAuth PKCE and test PostgreSQL migrations",
+    "Review C++ lab 3 and fix issue ABC-123",
+    "कल परीक्षा की तैयारी करें",
+])
+def test_real_notes_with_technical_words_and_non_latin_text_are_accepted(client, mock_provider, note):
+    register(client)
+    assert extract(client, note).status_code == 200
+    assert mock_provider.notes == [note]
