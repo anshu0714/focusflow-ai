@@ -209,3 +209,16 @@ def test_task_migration_constraints_and_indexes(
         )
         with pytest.raises(IntegrityError):
             db.commit()
+
+@pytest.mark.parametrize("field", ["estimated_minutes", "priority", "status"])
+def test_patch_rejects_null_nonnullable_fields(client, field):
+    register(client)
+    task_id = create_task(client).json()["id"]
+    response = client.patch(f"/api/tasks/{task_id}", json={field: None}, headers=csrf_headers(client))
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("title", ["!!!", "asdfasdf", "aaaaaaa", "\x00report"])
+def test_create_rejects_obvious_invalid_title(client, title):
+    register(client)
+    assert create_task(client, title=title).status_code == 422

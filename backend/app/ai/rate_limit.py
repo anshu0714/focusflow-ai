@@ -2,31 +2,46 @@
 
 from collections import defaultdict, deque
 from time import monotonic
+from threading import Lock
 
 from app.config import settings
 
 
 class ExtractionRateLimiter:
-    def __init__(self, requests: int, window_seconds: int) -> None:
+    def __init__(self, requests: int, window_seconds: int, daily_requests: int | None = None) -> None:
         self.requests = requests
         self.window_seconds = window_seconds
+        self.daily_requests = daily_requests
+        self._daily: deque[float] = deque()
+        self._lock = Lock()
         self._attempts: dict[str, deque[float]] = defaultdict(deque)
 
     def allow(self, user_id: str) -> bool:
-        now = monotonic()
-        cutoff = now - self.window_seconds
-        attempts = self._attempts[user_id]
-        while attempts and attempts[0] <= cutoff:
-            attempts.popleft()
-        if len(attempts) >= self.requests:
-            return False
-        attempts.append(now)
-        return True
+        with self._lock:
+            now = monotonic()
+            cutoff = now - self.window_seconds
+            for key in list(self._attempts):
+                if self._attempts[key][-1] <= cutoff:
+                    del self._attempts[key]
+            while self._daily and self._daily[0] <= now - 86400:
+                self._daily.popleft()
+            if self.daily_requests is not None and len(self._daily) >= self.daily_requests:
+                return False
+            attempts = self._attempts[user_id]
+            while attempts and attempts[0] <= cutoff:
+                attempts.popleft()
+            if len(attempts) >= self.requests:
+                return False
+            attempts.append(now)
+            if self.daily_requests is not None:
+                self._daily.append(now)
+            return True
 
 
 _rate_limiter = ExtractionRateLimiter(
     requests=settings.ai_rate_limit_requests,
     window_seconds=settings.ai_rate_limit_window_seconds,
+    daily_requests=settings.ai_global_daily_requests if settings.ai_provider == "gemini" else None,
 )
 
 

@@ -109,7 +109,7 @@ export type ConfirmedSchedule = {
 }
 
 type TaskList = { items: Task[]; total: number; limit: number; offset: number }
-type ErrorEnvelope = { error?: { message?: string } }
+type ErrorEnvelope = { error?: { message?: string; details?: { issues?: { message: string }[] } } }
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 const CSRF_COOKIE_NAME = 'focusflow_csrf'
@@ -142,6 +142,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     try {
       const body = (await response.json()) as ErrorEnvelope
       message = body.error?.message ?? message
+      const issue = body.error?.details?.issues?.[0]
+      if (response.status === 422 && issue?.message) message = issue.message.replace(/^Value error, /, '')
     } catch {
       // Keep the safe fallback for non-JSON responses.
     }

@@ -139,3 +139,5 @@ The remaining dashboard summary contract is optional later work; the current das
 The dashboard derives data from owned tasks; it is not a separate source of truth.
 
 Hosted AI extraction may use the Gemini provider via server-side configuration. The request, validated suggestion response, approval flow and error codes are unchanged.
+
+Basic validation: obvious junk AI notes and task titles are rejected with 422 before provider calls or persistence; valid non-actionable notes may return zero suggestions. Cloud Gemini requests additionally share a configurable per-process rolling daily budget. Planning preview accepts up to 100 unfinished tasks. Required task fields cannot be explicitly nulled on PATCH.

@@ -17,8 +17,11 @@ class AuthRateLimiter:
     def allow(self, key: str) -> bool:
         with self._lock:
             now = monotonic()
-            attempts = self._attempts[key]
             cutoff = now - self.window_seconds
+            for expired in list(self._attempts):
+                if self._attempts[expired][-1] <= cutoff:
+                    del self._attempts[expired]
+            attempts = self._attempts[key]
             while attempts and attempts[0] <= cutoff:
                 attempts.popleft()
             if len(attempts) >= self.attempts:

@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react'
+import { meaningfulText } from '../validation'
 import { api, type User } from '../api'
 
 type Props = { onAuthenticated: (user: User) => void }
@@ -15,6 +16,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
     event.preventDefault()
     setError('')
     if (mode === 'register' && !name.trim()) return setError('Enter your name.')
+    if (mode === 'register' && !meaningfulText(name)) return setError('Enter a meaningful name.')
     if (!email.trim()) return setError('Enter your email address.')
     if (password.length < 8) return setError('Password must be at least 8 characters.')
     setSubmitting(true)
@@ -47,13 +49,13 @@ export default function AuthScreen({ onAuthenticated }: Props) {
           <h2 className="text-2xl font-semibold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
           <p className="mt-2 text-sm text-slate-400">{mode === 'login' ? 'Sign in to continue to your dashboard.' : 'Start organizing your work in one place.'}</p>
           <div className="mt-7 space-y-5">
-            {mode === 'register' && <label className="task-dialog-field">Name<input aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} /></label>}
-            <label className="task-dialog-field">Email<input aria-label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label className="task-dialog-field">Password<input aria-label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            {mode === 'register' && <label className="task-dialog-field">Name<input aria-label="Name" maxLength={120} required autoComplete="name" disabled={submitting} value={name} onChange={(event) => setName(event.target.value)} /></label>}
+            <label className="task-dialog-field">Email<input aria-label="Email" type="email" maxLength={320} required autoComplete="email" disabled={submitting} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label className="task-dialog-field">Password<input aria-label="Password" type="password" maxLength={128} minLength={mode === 'register' ? 8 : 1} required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} disabled={submitting} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </div>
           {error && <p role="alert" className="mt-4 rounded-lg border border-red-800 bg-red-950/60 p-3 text-sm text-red-200">{error}</p>}
           <button disabled={submitting} className="action-primary mt-6 w-full py-3">{submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
-          <button type="button" onClick={switchMode} className="mt-4 w-full text-sm text-cyan-300 hover:text-cyan-200">{mode === 'login' ? 'Need an account? Register' : 'Already registered? Sign in'}</button>
+          <button type="button" disabled={submitting} onClick={switchMode} className="mt-4 w-full text-sm text-cyan-300 hover:text-cyan-200">{mode === 'login' ? 'Need an account? Register' : 'Already registered? Sign in'}</button>
         </form>
       </section>
     </main>

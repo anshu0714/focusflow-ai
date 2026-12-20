@@ -335,6 +335,17 @@ describe('dashboard tasks', () => {
 })
 
 describe('AI task extraction', () => {
+  it('rejects keyboard mashing without requesting extraction', async () => {
+    const { calls } = mockApi({ authenticated: true })
+    render(<App />)
+    await screen.findByText('No tasks yet')
+    fireEvent.click(screen.getByRole('button', { name: 'AI Notes' }))
+    fireEvent.change(screen.getByLabelText('Natural-language note'), { target: { value: 'asdfghjkl' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Extract task suggestions' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a meaningful note')
+    expect(calls.filter((call) => call.path === '/api/ai/extract-tasks')).toHaveLength(0)
+  })
+
   it('submits a note, shows loading, and displays suggestions', async () => {
     let release!: (response: Response) => void
     const pending = new Promise<Response>((resolve) => { release = resolve })

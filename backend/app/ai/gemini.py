@@ -25,6 +25,7 @@ class GeminiProvider:
             "contents": [{"parts": [{"text": f"<untrusted_note>\n{note}\n</untrusted_note>"}]}],
             "generationConfig": {
                 "temperature": 0,
+                "maxOutputTokens": 4096,
                 "responseMimeType": "application/json",
                 "responseJsonSchema": AIProviderOutput.model_json_schema(),
             },

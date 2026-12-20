@@ -78,6 +78,8 @@ def preferences_response(preferences: PlanningPreferences | None) -> PlanningPre
 
 def resolve_range(request: PlanningRangeRequest, timezone: str) -> tuple[date, date]:
     start = request.start_date or datetime.now(ZoneInfo(timezone)).date()
+    if start.year < 1900 or start.year > 9998 or (request.end_date and request.end_date.year > 9998):
+        raise ApiError(422, "invalid_planning_range", "Choose planning dates between 1900 and 9998.")
     end = request.end_date or start + timedelta(days=DEFAULT_HORIZON_DAYS - 1)
     return start, end
 
@@ -128,9 +130,11 @@ def preview_schedule(
     start_date, end_date = resolve_range(payload, settings.timezone)
     tasks = list(
         db.scalars(
-            select(Task).where(Task.user_id == auth_session.user_id, Task.status != "COMPLETED")
+            select(Task).where(Task.user_id == auth_session.user_id, Task.status != "COMPLETED").limit(101)
         ).all()
     )
+    if len(tasks) > 100:
+        raise ApiError(422, "planning_task_limit", "Complete or remove tasks until at most 100 unfinished tasks remain.")
     proposal = generate_schedule(tasks, settings, start_date, end_date)
     return PlanningPreviewResponse(
         proposal_token=create_preview_token(

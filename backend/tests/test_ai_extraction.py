@@ -202,3 +202,24 @@ def test_rate_limit_is_scoped_to_authenticated_user(
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "ai_rate_limit_exceeded"
     assert len(mock_provider.notes) == 1
+
+@pytest.mark.parametrize("note", ["asdfasdf", "!!!", "123456", "aaaaaaaa", "hello", "test test test", "x\x00report"])
+def test_obvious_junk_never_reaches_provider(client, mock_provider, note):
+    register(client)
+    assert extract(client, note).status_code == 422
+    assert mock_provider.notes == []
+
+
+def test_global_cloud_limit_applies_across_users():
+    limiter = ExtractionRateLimiter(5, 60, daily_requests=2)
+    assert limiter.allow("first")
+    assert limiter.allow("second")
+    assert not limiter.allow("third")
+
+
+def test_no_actionable_tasks_can_return_empty(client, mock_provider):
+    register(client)
+    mock_provider.output = {"suggestions": []}
+    response = extract(client, "The weather is sunny today.")
+    assert response.status_code == 200
+    assert response.json()["suggestions"] == []

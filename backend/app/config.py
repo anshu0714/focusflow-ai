@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     ai_provider: Literal["disabled", "ollama", "gemini"] = "disabled"
     ai_timeout_seconds: float = Field(default=30.0, ge=1.0, le=120.0)
     ai_rate_limit_requests: int = Field(default=5, ge=1, le=100)
+    ai_global_daily_requests: int = Field(default=20, ge=1, le=10000)
     ai_rate_limit_window_seconds: int = Field(default=60, ge=10, le=3_600)
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

@@ -1,6 +1,8 @@
 """Validated request and response schemas."""
 
 from datetime import UTC, date, datetime, time, timedelta
+import re
+import unicodedata
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -12,6 +14,31 @@ from app.models import TaskPriority, TaskSource, TaskStatus
 
 def normalize_email(value: str) -> str:
     return value.strip().casefold()
+
+
+def validate_text(value: str, label: str, *, multiline: bool = False) -> str:
+    """Reject control characters and obvious placeholder input without a language dictionary."""
+    if any(unicodedata.category(char) == "Cc" and not (multiline and char in "\n\r\t") for char in value):
+        raise ValueError(f"{label} contains unsupported control characters.")
+    stripped = value.strip()
+    letters = [char.casefold() for char in stripped if char.isalpha()]
+    if not letters or (len(letters) >= 4 and len(set(letters)) == 1):
+        raise ValueError(f"Enter meaningful {label.lower()} text.")
+    compact = "".join(letters)
+    if re.fullmatch(r"(?:asdfghjkl|qwertyuiop|zxcvbnm|asdf|asd|qwerty|zxcv|hjkl|jkl|qaz|wsx|abc|xyz)+", compact):
+        raise ValueError(f"Enter meaningful {label.lower()} text.")
+    return stripped
+
+
+def validate_note(value: str) -> str:
+    note = validate_text(value, "Note", multiline=True)
+    words = re.findall(r"[^\W\d_]+", note.casefold())
+    if (sum(char.isalpha() for char in note) < 4 or
+            (len(words) >= 3 and len(set(words)) == 1) or
+            note.casefold().strip(".!? ") in {"hello", "hi", "hey", "test", "testing", "nothing", "n/a", "lorem ipsum"} or
+            (len(words) == 1 and len(words[0]) >= 8 and words[0].isascii() and not set(words[0]) & set("aeiouy"))):
+        raise ValueError("Enter a meaningful note describing tasks or actions.")
+    return note
 
 
 class StrictRequest(BaseModel):
@@ -26,10 +53,7 @@ class RegisterRequest(StrictRequest):
     @field_validator("name")
     @classmethod
     def strip_name(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
-            raise ValueError("Name must not be blank.")
-        return stripped
+        return validate_text(value, "Name")
 
     @field_validator("email", mode="before")
     @classmethod
@@ -62,24 +86,24 @@ def normalize_due_at(value: datetime | None) -> datetime | None:
         return None
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("Due date and time must include a UTC offset.")
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError("Due date is outside the supported range.") from exc
 
 
 class TaskCreateRequest(StrictRequest):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
     due_at: datetime | None = None
-    estimated_minutes: int = Field(ge=1, le=1440)
+    estimated_minutes: int = Field(strict=True, ge=1, le=1440)
     priority: TaskPriority = TaskPriority.MEDIUM
     status: TaskStatus = TaskStatus.TODO
 
     @field_validator("title")
     @classmethod
     def strip_title(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
-            raise ValueError("Title must not be blank.")
-        return stripped
+        return validate_text(value, "Title")
 
     @field_validator("description")
     @classmethod
@@ -87,6 +111,8 @@ class TaskCreateRequest(StrictRequest):
         if value is None:
             return None
         stripped = value.strip()
+        if any(unicodedata.category(char) == "Cc" and char not in "\n\r\t" for char in stripped):
+            raise ValueError("Text contains unsupported control characters.")
         return stripped or None
 
     @field_validator("due_at")
@@ -99,7 +125,7 @@ class TaskUpdateRequest(StrictRequest):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
     due_at: datetime | None = None
-    estimated_minutes: int | None = Field(default=None, ge=1, le=1440)
+    estimated_minutes: int | None = Field(default=None, strict=True, ge=1, le=1440)
     priority: TaskPriority | None = None
     status: TaskStatus | None = None
 
@@ -108,10 +134,7 @@ class TaskUpdateRequest(StrictRequest):
     def strip_title(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        stripped = value.strip()
-        if not stripped:
-            raise ValueError("Title must not be blank.")
-        return stripped
+        return validate_text(value, "Title")
 
     @field_validator("description")
     @classmethod
@@ -119,6 +142,8 @@ class TaskUpdateRequest(StrictRequest):
         if value is None:
             return None
         stripped = value.strip()
+        if any(unicodedata.category(char) == "Cc" and char not in "\n\r\t" for char in stripped):
+            raise ValueError("Text contains unsupported control characters.")
         return stripped or None
 
     @field_validator("due_at")
@@ -130,8 +155,9 @@ class TaskUpdateRequest(StrictRequest):
     def require_change(self) -> "TaskUpdateRequest":
         if not self.model_fields_set:
             raise ValueError("At least one editable field is required.")
-        if "title" in self.model_fields_set and self.title is None:
-            raise ValueError("Title cannot be null.")
+        for field in ("title", "estimated_minutes", "priority", "status"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
         return self
 
 
@@ -170,6 +196,13 @@ class TimeEntryUpdate(StrictRequest):
     duration_seconds: int | None = Field(default=None, strict=True, ge=0, le=86400)
     note: str | None = Field(default=None, max_length=500)
 
+    @field_validator("note")
+    @classmethod
+    def validate_optional_note(cls, value: str | None) -> str | None:
+        if value is not None and any(unicodedata.category(char) == "Cc" and char not in "\n\r\t" for char in value):
+            raise ValueError("Note contains unsupported control characters.")
+        return value
+
 
 class ManualTimeEntry(TimeEntryUpdate):
     entry_id: UUID
@@ -206,16 +239,13 @@ class AIExtractionRequest(StrictRequest):
     @field_validator("note")
     @classmethod
     def strip_note(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
-            raise ValueError("Note must not be blank.")
-        return stripped
+        return validate_note(value)
 
 
 class AIProviderSuggestion(StrictRequest):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
-    estimated_minutes: int = Field(ge=1, le=1440)
+    estimated_minutes: int = Field(strict=True, ge=1, le=1440)
     priority: TaskPriority
     due_at: datetime | None = None
     priority_explanation: str = Field(min_length=1, max_length=500)
@@ -243,7 +273,7 @@ class AIProviderSuggestion(StrictRequest):
 
 
 class AIProviderOutput(StrictRequest):
-    suggestions: list[AIProviderSuggestion] = Field(min_length=1, max_length=20)
+    suggestions: list[AIProviderSuggestion] = Field(max_length=20)
 
 
 class AITaskSuggestion(AIProviderSuggestion):
@@ -259,7 +289,7 @@ class PlanningPreferencesRequest(StrictRequest):
     available_weekdays: list[int] = Field(min_length=1, max_length=7)
     daily_start_time: time
     daily_end_time: time
-    daily_capacity_minutes: int = Field(ge=1, le=1440)
+    daily_capacity_minutes: int = Field(strict=True, ge=1, le=1440)
     timezone: str = Field(min_length=1, max_length=64)
 
     @field_validator("daily_start_time", "daily_end_time")

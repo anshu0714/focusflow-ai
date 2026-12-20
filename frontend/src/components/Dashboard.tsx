@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { meaningfulText } from '../validation'
 import { ApiError, api, type Task, type TaskInput, type TaskPriority, type TaskStatus, type User } from '../api'
 import AIExtractor from './AIExtractor'
 import PlanningPanel from './PlanningPanel'
@@ -73,6 +74,7 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
   const editor = useRef<HTMLDialogElement>(null)
   const editorTrigger = useRef<HTMLButtonElement>(null)
   const newTaskButton = useRef<HTMLButtonElement>(null)
+  const workspaceContent = useRef<HTMLElement>(null)
 
   useEffect(() => {
     let active = true
@@ -146,6 +148,7 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
     setError(''); setSuccess('')
     const minutes = Number(form.estimatedMinutes)
     if (!form.title.trim()) return setEditorError('Task title is required.')
+    if (!meaningfulText(form.title)) return setEditorError('Enter a meaningful task title.')
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return setEditorError('Estimated duration must be between 1 and 1440 minutes.')
     const input: TaskInput = { title: form.title.trim(), description: form.description.trim() || null, due_at: form.dueAt ? new Date(form.dueAt).toISOString() : null, estimated_minutes: minutes, priority: form.priority, status: form.status }
     setSaving(true)
@@ -192,8 +195,8 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
   ] as const
 
   return (
-    <div className="focus-workspace min-h-screen text-slate-100 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <header className="border-b border-slate-800 bg-[#0d1521] lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-r">
+    <div className="focus-workspace min-h-dvh text-slate-100 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <header className="border-b border-slate-800 bg-[#0d1521] lg:h-full lg:border-b-0 lg:border-r">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:h-full lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-7 lg:px-4 lg:py-6">
           <div className="flex items-center gap-2.5">
             <span aria-hidden="true" className="grid size-9 place-items-center rounded-xl border border-teal-300/20 bg-teal-300/10 text-teal-200">
@@ -214,6 +217,7 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
                 onClick={() => {
                   if (id === 'plan') setPlanOpened(true)
                   setView(id)
+                  if (workspaceContent.current) workspaceContent.current.scrollTop = 0
                 }}
                 className={`flex min-h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 text-sm font-medium lg:justify-start lg:gap-3 lg:px-3 ${view === id
                   ? 'bg-teal-300/10 text-teal-100 ring-1 ring-inset ring-teal-300/20'
@@ -224,7 +228,7 @@ export default function Dashboard({ user, onLogout, onSessionExpired, sessionErr
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-7 lg:px-8 lg:py-9">
+      <main ref={workspaceContent} className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-7 lg:px-8 lg:py-9">
         {sessionError && <p role="alert" className="mb-5 rounded-lg bg-red-950 p-3 text-red-200">{sessionError}</p>}
         <section id="workspace-tasks" hidden={view !== 'tasks'} aria-labelledby="focus-title" className="workspace-panel">
           <div className="flex flex-wrap items-center justify-between gap-4">

@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
+import { meaningfulNote, meaningfulText } from '../validation'
 import { ApiError, api, type AISuggestion, type Task, type TaskPriority } from '../api'
 
 type Draft = AISuggestion & { decision: 'pending' | 'accepted' | 'rejected'; selected: boolean }
@@ -48,6 +49,7 @@ export default function AIExtractor({ onTaskSaved, onSessionExpired }: Props) {
     if (operation.current) return
     setError('')
     if (!note.trim()) return setError('Enter a note to extract tasks.')
+    if (!meaningfulNote(note)) return setError('Enter a meaningful note describing tasks or actions.')
     if (note.length > 5000) return setError('Notes must be 5,000 characters or fewer.')
     operation.current = true
     setLoading(true)
@@ -71,11 +73,11 @@ export default function AIExtractor({ onTaskSaved, onSessionExpired }: Props) {
   async function createSelected() {
     if (operation.current || selected.length === 0) return
     setError('')
-    const invalid = selected.find((item) => !item.title.trim() || !Number.isInteger(item.estimated_minutes)
+    const invalid = selected.find((item) => !meaningfulText(item.title) || !Number.isInteger(item.estimated_minutes)
       || item.estimated_minutes < 1 || item.estimated_minutes > 1440)
     if (invalid) {
       setEditing(invalid.id)
-      setError('Each selected suggestion needs a title and an estimate between 1 and 1,440 minutes.')
+      setError('Each selected suggestion needs a meaningful title and an estimate between 1 and 1,440 minutes.')
       return
     }
     operation.current = true
