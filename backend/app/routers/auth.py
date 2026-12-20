@@ -79,6 +79,8 @@ def clear_auth_cookies(response: Response) -> None:
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, response: Response, db: DatabaseSession) -> User:
+    if not settings.registration_enabled:
+        raise ApiError(403, "registration_disabled", "Contact the project owner for an account.")
     rate_key = client_key(request.client.host if request.client else None, "register")
     if not auth_rate_limiter.allow(rate_key):
         raise ApiError(429, "authentication_rate_limit_exceeded", "Too many authentication attempts. Try again shortly.")

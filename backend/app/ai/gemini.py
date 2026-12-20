@@ -1,0 +1,47 @@
+"""Gemini REST adapter; validate every response against the existing task contract."""
+import httpx
+
+from app.ai.base import AIProviderFailure, AIProviderInvalidResponse, AIProviderTimeout, AIProviderUnavailable
+from app.ai.ollama import SYSTEM_PROMPT
+from app.schemas import AIProviderOutput
+
+
+class GeminiProvider:
+    name = "gemini"
+
+    def __init__(self, api_key: str, model: str, timeout_seconds: float) -> None:
+        self.api_key = api_key
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+
+    async def extract_tasks(self, note: str) -> AIProviderOutput:
+        payload = {
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "contents": [{"parts": [{"text": f"<untrusted_note>\n{note}\n</untrusted_note>"}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "responseMimeType": "application/json",
+                "responseJsonSchema": AIProviderOutput.model_json_schema(),
+            },
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                response = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+                    headers={"x-goog-api-key": self.api_key}, json=payload,
+                )
+                response.raise_for_status()
+        except httpx.TimeoutException as exc:
+            raise AIProviderTimeout from exc
+        except (httpx.ConnectError, httpx.HTTPStatusError) as exc:
+            raise AIProviderUnavailable from exc
+        except httpx.HTTPError as exc:
+            raise AIProviderFailure from exc
+        try:
+            candidate = response.json()["candidates"][0]
+            if candidate.get("finishReason") != "STOP":
+                raise ValueError("Incomplete generation")
+            content = "".join(part["text"] for part in candidate["content"]["parts"] if not part.get("thought"))
+            return AIProviderOutput.model_validate_json(content)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise AIProviderInvalidResponse from exc

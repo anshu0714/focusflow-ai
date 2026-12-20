@@ -1,6 +1,9 @@
 """FastAPI application entry point."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
@@ -34,3 +37,9 @@ def health_check() -> dict[str, str]:
     """Return a small readiness response for local development."""
 
     return {"status": "ok", "service": "focusflow-api"}
+
+
+# The Render image packages the frontend alongside the API.
+frontend_dist = Path(__file__).resolve().parent.parent / "frontend_dist"
+if frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

@@ -100,3 +100,5 @@ Constraints: one decision per suggestion; accepted decision requires `accepted_t
 ## Relationships and transactions
 
 A user owns authentication sessions, tasks, planning preferences, and confirmed schedules. A schedule owns its items, and each item references one owned task. Confirmation validates the complete submitted set before one transaction inserts the schedule and all items. Query owned resources using both IDs and the authenticated user, never a client-supplied user ID.
+
+Hosted deployments can use PostgreSQL (Neon) through the same SQLAlchemy models and Alembic migrations. SQLite remains the local default.

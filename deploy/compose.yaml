@@ -1,0 +1,46 @@
+services:
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    environment:
+      FOCUSFLOW_HOST: ${FOCUSFLOW_HOST:?Set FOCUSFLOW_HOST in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      FOCUSFLOW_ENV: production
+      FOCUSFLOW_DATABASE_URL: sqlite:////data/focusflow.db
+      FOCUSFLOW_CORS_ORIGINS: https://${FOCUSFLOW_HOST}
+      FOCUSFLOW_PLANNING_TOKEN_SECRET: ${FOCUSFLOW_PLANNING_TOKEN_SECRET:?Set a random signing secret}
+      FOCUSFLOW_AI_PROVIDER: ollama
+      FOCUSFLOW_OLLAMA_BASE_URL: http://ollama:11434
+      FOCUSFLOW_OLLAMA_MODEL: qwen2.5:3b
+      FOCUSFLOW_AI_TIMEOUT_SECONDS: "120"
+    volumes:
+      - focusflow-data:/data
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  focusflow-data:
+  ollama-data:
+  caddy-data:
+  caddy-config:

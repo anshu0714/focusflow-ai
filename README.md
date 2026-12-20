@@ -1,5 +1,7 @@
 # FocusFlow AI
 
+For a cloud-hosted reviewer demo with AI Notes, see [the deployment guide](deploy/README.md).
+
 **Turn scattered thoughts into an achievable plan.**
 
 FocusFlow AI is an MCA AI & ML minor project for converting natural-language notes into user-reviewed tasks and a feasible weekly plan. The completed MVP includes secure session authentication, ownership-scoped task management, optional local AI extraction, and a deterministic schedule saved only after explicit confirmation.
@@ -126,3 +128,5 @@ Day 7 results are recorded in `docs/submission-overview.md`. Fresh migration ver
 - Submission/demo: `docs/submission-overview.md`, `docs/demo-guide.md`, `docs/mca-viva-questions.md`
 
 Read `AGENTS.md` before significant changes. Docker, Redis, PostgreSQL, Celery, microservices, calendar integration, notifications, and native mobile apps are outside this MVP.
+
+For free managed hosting, see [Render, Neon and Gemini deployment](deploy/RENDER.md).

@@ -3,6 +3,7 @@
 from functools import lru_cache
 
 from app.ai.base import AIProvider, AIProviderUnavailable
+from app.ai.gemini import GeminiProvider
 from app.ai.ollama import OllamaProvider
 from app.config import settings
 
@@ -23,4 +24,6 @@ def get_ai_provider() -> AIProvider:
             model=settings.ollama_model,
             timeout_seconds=settings.ai_timeout_seconds,
         )
+    if settings.ai_provider == "gemini" and settings.gemini_api_key:
+        return GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.gemini_model, settings.ai_timeout_seconds)
     return DisabledProvider()

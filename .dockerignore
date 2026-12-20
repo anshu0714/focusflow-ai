@@ -1,0 +1,12 @@
+.git
+**/.venv
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.db
+**/*.sqlite*
+**/__pycache__
+output
+.agent*
+tmp

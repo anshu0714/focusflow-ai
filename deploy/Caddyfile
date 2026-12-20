@@ -1,0 +1,16 @@
+{$FOCUSFLOW_HOST} {
+    @registration path /api/auth/register /api/auth/register/
+    handle @registration {
+        respond "Contact the project owner for a reviewer account." 403
+    }
+
+    handle /api/* {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}

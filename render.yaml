@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: focusflow-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/Render.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: FOCUSFLOW_ENVIRONMENT
+        value: production
+      - key: FOCUSFLOW_CORS_ORIGINS
+        value: ""
+      - key: FOCUSFLOW_PLANNING_TOKEN_SECRET
+        generateValue: true
+      - key: FOCUSFLOW_DATABASE_URL
+        sync: false
+      - key: FOCUSFLOW_AI_PROVIDER
+        value: gemini
+      - key: FOCUSFLOW_GEMINI_API_KEY
+        sync: false
+      - key: FOCUSFLOW_GEMINI_MODEL
+        value: gemini-2.5-flash-lite

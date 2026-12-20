@@ -137,3 +137,5 @@ The remaining dashboard summary contract is optional later work; the current das
 - `GET /dashboard/summary` → `200 { task_counts, completed_minutes, upcoming_tasks, current_schedule_id? }`.
 
 The dashboard derives data from owned tasks; it is not a separate source of truth.
+
+Hosted AI extraction may use the Gemini provider via server-side configuration. The request, validated suggestion response, approval flow and error codes are unchanged.
