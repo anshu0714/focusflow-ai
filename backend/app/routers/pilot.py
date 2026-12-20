@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field, model_validator
-from sqlalchemy import bindparam, select, text
+from sqlalchemy import DateTime, String, bindparam, select, text
 from sqlalchemy.orm import Session
 
 from app.dependencies import CsrfProtectedSession, CurrentUser, DatabaseSession
@@ -43,34 +43,40 @@ class WorkloadRequest(StrictRequest):
 
 def snapshot(db: Session, user_id: str, participant: str, now: datetime, task_ids: tuple[str, ...] = ()) -> dict:
     # Match the offline exporter: positive, closed, unadjusted timer-only effort.
-    records = db.execute(text("""
+    task_filter = "AND t.id IN :tasks" if task_ids else ""
+    query = text(f"""
         WITH entries AS (
             SELECT e.*, ROW_NUMBER() OVER (
                 PARTITION BY e.task_id ORDER BY e.started_at, e.id
             ) AS position, t.completed_at
             FROM tasks t JOIN task_time_entries e ON e.task_id = t.id AND e.user_id = t.user_id
             WHERE t.user_id = :owner AND t.status = 'COMPLETED' AND t.completed_at IS NOT NULL
-                AND (:all_tasks = 1 OR t.id IN :tasks)
+                {task_filter}
         )
-        SELECT task_id, MIN(started_at), completed_at,
+        SELECT task_id, MIN(started_at) AS started_at, completed_at,
                MAX(CASE WHEN position = 1 THEN estimate_minutes END), SUM(duration_seconds)
         FROM entries GROUP BY task_id, completed_at
         HAVING SUM(duration_seconds) > 0 AND MIN(started_at) < completed_at
             AND SUM(CASE WHEN source != 'TIMED' OR corrected_seconds IS NOT NULL
                          OR stopped_at IS NULL OR stopped_at > completed_at THEN 1 ELSE 0 END) = 0
         ORDER BY MIN(started_at) DESC, task_id LIMIT :limit
-    """).bindparams(bindparam("tasks", expanding=True)), {
-        "owner": user_id, "all_tasks": int(not task_ids), "tasks": task_ids, "limit": MAX_TRAINING_ROWS,
-    })
+    """)
+    params = {"owner": user_id, "limit": MAX_TRAINING_ROWS}
+    if task_ids:
+        query = query.bindparams(bindparam("tasks", expanding=True, type_=String()))
+        params["tasks"] = task_ids
+    records = db.execute(query.columns(
+        task_id=String(), started_at=DateTime(timezone=True), completed_at=DateTime(timezone=True)
+    ), params)
     return {"captured_at": now.isoformat(), "rows": [
         {
             "participant": participant, "task": task_id,
-            "started_at": aware_utc(datetime.fromisoformat(start)).isoformat(),
-            "completed_at": aware_utc(datetime.fromisoformat(end)).isoformat(),
+            "started_at": aware_utc(start).isoformat(),
+            "completed_at": aware_utc(end).isoformat(),
             "estimate_seconds": estimate * 60, "actual_seconds": actual,
         }
         for task_id, start, end, estimate, actual in records
-        if aware_utc(datetime.fromisoformat(end)) <= now
+        if aware_utc(end) <= now
     ]}
 
 

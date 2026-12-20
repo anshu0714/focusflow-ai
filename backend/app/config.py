@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     ai_rate_limit_requests: int = Field(default=5, ge=1, le=100)
     ai_rate_limit_window_seconds: int = Field(default=60, ge=10, le=3_600)
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.5-flash-lite"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:3b"
     registration_enabled: bool = True
